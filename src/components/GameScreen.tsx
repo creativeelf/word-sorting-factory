@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { GameEngine } from "../game/engine";
 import { drawGame } from "../game/draw";
 import type { GameSnapshot, SwipeDirection, WordStats } from "../game/types";
-import { loadWordStats, saveWordStats } from "../game/storage";
+import { loadSpeedMultiplier, loadWordStats, saveWordStats } from "../game/storage";
 import HUD from "./HUD";
 import DefinitionToast from "./DefinitionToast";
+import PauseModal from "./PauseModal";
 
 const SWIPE_THRESHOLD = 28;
 
@@ -21,10 +22,14 @@ export default function GameScreen({ onGameEnd }: Props) {
   const endedRef = useRef(false);
 
   if (!engineRef.current) {
-    engineRef.current = new GameEngine(statsRef.current, (stats) => {
-      statsRef.current = stats;
-      saveWordStats(stats);
-    });
+    engineRef.current = new GameEngine(
+      statsRef.current,
+      (stats) => {
+        statsRef.current = stats;
+        saveWordStats(stats);
+      },
+      loadSpeedMultiplier(),
+    );
   }
 
   useEffect(() => {
@@ -53,16 +58,17 @@ export default function GameScreen({ onGameEnd }: Props) {
 
     let lastSnapKey = "";
 
-    const frame = (now: number) => {
-      engine.tick(now);
-      drawGame(ctx, width, height, now, engine.getSnapshot(), now / 12);
+    const frame = (rawNow: number) => {
+      engine.tick(rawNow);
+      const renderClock = engine.getRenderClock(rawNow);
+      drawGame(ctx, width, height, renderClock, engine.getSnapshot(), renderClock / 12);
 
       const snap = engine.getSnapshot();
-      const key = `${snap.score}|${snap.combo}|${snap.lives}|${snap.level}|${snap.progress}|${snap.status}|${snap.flashBin}|${snap.flashKind}|${snap.lastResolved?.instanceId}`;
+      const key = `${snap.score}|${snap.combo}|${snap.lives}|${snap.level}|${snap.progress}|${snap.status}|${snap.flashBin}|${snap.flashKind}|${snap.lastResolved?.instanceId}|${snap.paused}`;
       if (key !== lastSnapKey) {
         lastSnapKey = key;
         setSnapshot(snap);
-        if (snap.status !== "playing" && !endedRef.current) {
+        if (snap.status !== "playing" && !endedRef.current && !snap.paused) {
           endedRef.current = true;
           onGameEnd(snap.status, snap.score);
         }
@@ -125,7 +131,13 @@ export default function GameScreen({ onGameEnd }: Props) {
     <div className="game-screen" ref={containerRef}>
       <canvas ref={canvasRef} className="game-canvas" />
       {snapshot && <HUD snapshot={snapshot} />}
-      {snapshot && <DefinitionToast resolved={snapshot.lastResolved} />}
+      {snapshot && !snapshot.paused && <DefinitionToast resolved={snapshot.lastResolved} />}
+      {snapshot && snapshot.paused && (
+        <PauseModal
+          resolved={snapshot.lastResolved}
+          onResume={() => engineRef.current?.resume()}
+        />
+      )}
     </div>
   );
 }

@@ -4,21 +4,14 @@ interface Props {
   resolved: FallingWord | null;
 }
 
-const OUTCOME_LABEL: Record<string, string> = {
-  correct: "Correct!",
-  wrong: "Not quite",
-  missed: "Missed it",
-};
-
 export default function DefinitionToast({ resolved }: Props) {
-  if (!resolved) return null;
+  // Wrong/missed words get the blocking PauseModal instead; this toast is
+  // only for the lightweight, non-blocking "correct" acknowledgement.
+  if (!resolved || resolved.outcome !== "correct") return null;
 
   return (
-    <div
-      key={resolved.instanceId}
-      className={`def-toast def-${resolved.outcome}`}
-    >
-      <div className="def-toast-tag">{OUTCOME_LABEL[resolved.outcome ?? "missed"]}</div>
+    <div key={resolved.instanceId} className="def-toast def-correct">
+      <div className="def-toast-tag">Correct!</div>
       <div className="def-toast-word">{resolved.word.text}</div>
       <div className="def-toast-def">{resolved.word.definition}</div>
     </div>

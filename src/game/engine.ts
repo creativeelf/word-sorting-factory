@@ -57,14 +57,36 @@ export class GameEngine {
   private sessionMissed = new Set<string>();
   private stats: WordStats;
   private onStatsChange: (stats: WordStats) => void;
+  private speedMultiplier: number;
 
-  constructor(initialStats: WordStats, onStatsChange: (stats: WordStats) => void) {
+  // Effective-time bookkeeping so a paused stretch (reading a definition)
+  // never counts against words still falling on the belt.
+  private paused = false;
+  private pendingGameOver = false;
+  private pauseStartedAt: number | null = null;
+  private totalPauseMs = 0;
+
+  constructor(
+    initialStats: WordStats,
+    onStatsChange: (stats: WordStats) => void,
+    speedMultiplier = 1,
+  ) {
     this.stats = initialStats;
     this.onStatsChange = onStatsChange;
+    this.speedMultiplier = speedMultiplier;
   }
 
   private get config() {
     return getLevelConfig(this.level);
+  }
+
+  private get fallDurationMs(): number {
+    return this.config.fallDurationMs / this.speedMultiplier;
+  }
+
+  private effectiveNow(now: number): number {
+    if (this.pauseStartedAt !== null) return this.pauseStartedAt - this.totalPauseMs;
+    return now - this.totalPauseMs;
   }
 
   getSnapshot(): GameSnapshot {
@@ -84,6 +106,8 @@ export class GameEngine {
       flashBin: this.flashBin,
       flashKind: this.flashKind,
       lastResolved: this.lastResolved,
+      paused: this.paused,
+      speedMultiplier: this.speedMultiplier,
     };
   }
 
@@ -91,8 +115,9 @@ export class GameEngine {
     return Math.min(1 + Math.floor(this.combo / 5) * 0.5, 3);
   }
 
-  tick(now: number): void {
-    if (this.status !== "playing") return;
+  tick(rawNow: number): void {
+    if (this.status !== "playing" || this.paused) return;
+    const now = this.effectiveNow(rawNow);
     const cfg = this.config;
 
     if (now - this.lastSpawnAt >= cfg.spawnIntervalMs) {
@@ -103,7 +128,7 @@ export class GameEngine {
     for (const fw of this.words) {
       if (fw.resolved) continue;
       const elapsed = now - fw.spawnedAt;
-      if (elapsed >= cfg.fallDurationMs) {
+      if (elapsed >= this.fallDurationMs) {
         this.resolveWord(fw, "missed", now);
       }
     }
@@ -117,6 +142,12 @@ export class GameEngine {
       this.flashBin = null;
       this.flashKind = null;
     }
+  }
+
+  // The time reference draw() should render against: frozen at the moment
+  // of pausing so falling words don't visually jump while a modal is up.
+  getRenderClock(rawNow: number): number {
+    return this.effectiveNow(rawNow);
   }
 
   private spawn(now: number): void {
@@ -146,7 +177,7 @@ export class GameEngine {
   }
 
   swipe(direction: SwipeDirection): void {
-    if (this.status !== "playing") return;
+    if (this.status !== "playing" || this.paused) return;
     const fw = this.frontmostWord();
     if (!fw) return;
     const binIndex = direction === "left" ? 0 : direction === "down" ? 1 : 2;
@@ -155,11 +186,23 @@ export class GameEngine {
     const wordKey =
       cfg.mode === "connotation" ? fw.word.connotation : fw.word.partOfSpeech;
     const correct = wordKey === targetKey;
-    const now = performance.now();
+    const now = this.effectiveNow(performance.now());
     this.flashBin = binIndex;
     this.flashKind = correct ? "correct" : "wrong";
     this.flashUntil = now + FLASH_MS;
     this.resolveWord(fw, correct ? "correct" : "wrong", now);
+  }
+
+  // Called by the UI when the player dismisses the post-mistake definition modal.
+  resume(): void {
+    if (!this.paused || this.pauseStartedAt === null) return;
+    this.totalPauseMs += performance.now() - this.pauseStartedAt;
+    this.pauseStartedAt = null;
+    this.paused = false;
+    if (this.pendingGameOver) {
+      this.pendingGameOver = false;
+      this.endGame("gameover");
+    }
   }
 
   private resolveWord(
@@ -188,8 +231,10 @@ export class GameEngine {
       this.sessionMissed.add(fw.word.id);
       this.combo = 0;
       this.lives -= 1;
+      this.paused = true;
+      this.pauseStartedAt = performance.now();
       if (this.lives <= 0) {
-        this.endGame("gameover");
+        this.pendingGameOver = true;
       }
     }
   }

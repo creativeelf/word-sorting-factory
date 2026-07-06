@@ -92,11 +92,12 @@ export function drawGame(
 
   // words
   const cfg = getLevelConfig(snapshot.level);
+  const fallDurationMs = cfg.fallDurationMs / snapshot.speedMultiplier;
   const fallSpan = binLineY - 20 - TOP_MARGIN;
 
   for (const fw of snapshot.words) {
     const elapsed = now - fw.spawnedAt;
-    const rawT = elapsed / cfg.fallDurationMs;
+    const rawT = elapsed / fallDurationMs;
     const clampedT = Math.min(rawT, 1);
     let y = TOP_MARGIN + clampedT * fallSpan;
     const x = laneCenterX(width, fw.lane);

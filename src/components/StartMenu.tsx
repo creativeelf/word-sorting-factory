@@ -1,4 +1,10 @@
-import { loadHighScore } from "../game/storage";
+import { useState } from "react";
+import {
+  loadHighScore,
+  loadSpeedMultiplier,
+  saveSpeedMultiplier,
+  SPEED_PRESETS,
+} from "../game/storage";
 
 interface Props {
   onStart: () => void;
@@ -7,6 +13,12 @@ interface Props {
 
 export default function StartMenu({ onStart, onOpenBinder }: Props) {
   const highScore = loadHighScore();
+  const [speed, setSpeed] = useState(loadSpeedMultiplier());
+
+  const selectSpeed = (value: number) => {
+    setSpeed(value);
+    saveSpeedMultiplier(value);
+  };
 
   return (
     <div className="screen menu-screen">
@@ -25,6 +37,22 @@ export default function StartMenu({ onStart, onOpenBinder }: Props) {
       <button className="btn btn-secondary" onClick={onOpenBinder}>
         Mastery Binder
       </button>
+
+      <div className="speed-picker">
+        <div className="speed-picker-label">Belt Speed</div>
+        <div className="speed-picker-options">
+          {SPEED_PRESETS.map((preset) => (
+            <button
+              key={preset.label}
+              className={`speed-option ${speed === preset.value ? "speed-option-active" : ""}`}
+              onClick={() => selectSpeed(preset.value)}
+            >
+              {preset.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div className="controls-hint">
         <p>Swipe left / right / down to sort.</p>
         <p>Desktop: Arrow keys.</p>

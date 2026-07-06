@@ -51,4 +51,6 @@ export interface GameSnapshot {
   flashBin: number | null; // index of bin to flash, or null
   flashKind: "correct" | "wrong" | null;
   lastResolved: FallingWord | null;
+  paused: boolean;
+  speedMultiplier: number;
 }
