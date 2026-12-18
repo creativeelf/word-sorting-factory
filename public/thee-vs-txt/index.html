@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Match twelve old-fashioned lines to their modern texts in a short SAT vocabulary game.">
+<title>Thee vs. Txt | A vocabulary matching game</title>
+<style>
+:root{color-scheme:light;--ink:#1d2621;--green:#174735;--cream:#f6f1e5;--paper:#fffdf7;--line:#c9cbb9;--muted:#4a5a51;--acid:#d9f37c;font-family:system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink)}main{width:min(1040px,100% - 32px);margin:auto}.mast{padding:24px 0 18px;display:flex;justify-content:space-between;align-items:center;gap:12px}.tag,.eyebrow{font:700 .72rem ui-monospace,monospace;letter-spacing:.13em;text-transform:uppercase}.tag{color:var(--green)}a{color:var(--green);text-underline-offset:4px}.hero{padding:clamp(23px,5vw,56px);border:1px solid #153529;border-radius:26px;background:#143b2e;color:#fdf8e9;position:relative;overflow:hidden}.hero:after{content:"¶";position:absolute;right:5%;top:-.22em;font:clamp(180px,31vw,390px) Georgia,serif;color:#fff1;pointer-events:none}.hero .eyebrow{color:var(--acid)}h1{font:normal clamp(3rem,9vw,7.3rem)/.94 Georgia,serif;letter-spacing:-.065em;margin:16px 0 20px}h1 i{font-size:.48em;color:#d4dcb7;font-weight:normal}h1 strong{font-family:system-ui,sans-serif;font-weight:900;color:var(--acid);letter-spacing:-.08em}.hero p{max-width:38ch;margin:0;line-height:1.5}.game{margin:22px 0 28px;border:1px solid var(--line);background:var(--paper);border-radius:23px;padding:clamp(14px,3vw,28px)}.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}.bar strong{margin-left:auto;color:var(--green)}progress{display:block;width:100%;height:12px;accent-color:#307451;margin:10px 0 17px}.stage{margin:0 0 10px;color:var(--muted)}.board{display:grid;grid-template-columns:1fr 1fr;gap:clamp(6px,2vw,18px);align-items:start}.board h2{font:800 .74rem ui-monospace,monospace;letter-spacing:.10em;text-transform:uppercase;margin:0 0 9px;color:var(--green)}.stack{display:grid;gap:8px}.card{display:flex;text-align:left;align-items:center;gap:8px;width:100%;min-height:81px;padding:10px;border:1px solid #b7c0af;border-radius:12px;background:#f4efdf;color:var(--ink);font:1.07rem/1.23 Georgia,serif;cursor:pointer}.texts .card{font:.89rem/1.28 ui-monospace,monospace;background:#e8f0e8}.card .marker{font:700 .64rem ui-monospace,monospace;letter-spacing:.07em;color:var(--green);flex:none}.card[aria-pressed=true]{background:var(--acid);border:2px solid var(--green);padding:9px}.card[data-match=true]{background:#d8ecdd;color:#234c37;opacity:1}.card[data-error=true]{box-shadow:inset 0 0 0 2px #a03d37}.card:disabled{cursor:default}button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #1b6b52;outline-offset:3px}.feedback{min-height:3.2rem;padding:12px;background:#eff2e7;border-radius:8px;margin:13px 0;line-height:1.4}.actions{display:flex;flex-wrap:wrap;gap:8px}.action{padding:10px 14px;border:1px solid var(--green);border-radius:9px;background:var(--paper);color:var(--green);font-weight:750;cursor:pointer}.primary{background:var(--green);color:white}.action:disabled{opacity:.5;cursor:not-allowed}[hidden]{display:none!important}details{margin:20px 0 24px;border:1px solid var(--line);padding:14px;background:var(--paper);border-radius:15px}summary{cursor:pointer;font-weight:750}.key{overflow:auto}table{width:100%;border-collapse:collapse;line-height:1.38;font-size:.93rem;margin:12px 0 0}th,td{text-align:left;vertical-align:top;border-bottom:1px solid var(--line);padding:9px 6px;overflow-wrap:anywhere}th{color:var(--green)}footer{color:var(--muted);font-size:.85rem;padding:0 0 26px}@media(max-width:520px){.card{min-height:96px;gap:5px;font-size:.96rem}.texts .card{font-size:.81rem}.mast{font-size:.84rem}td,th{font-size:.78rem}}@media print{body{background:white}.mast,.game{display:none}.hero{background:white;color:black;border:0;padding:0}.hero h1 strong,.hero .eyebrow{color:black}details{border:0}}
+</style>
+</head>
+<body><main>
+<nav class="mast" aria-label="Game navigation"><span class="tag">The language arcade · 01</span><a href="#answer-key" id="key-link">Answer key</a></nav>
+<header class="hero"><div class="eyebrow">Words in context · SAT practice</div><h1>Thee <i>vs.</i> <strong>Txt</strong></h1><p>Could you read a letter from 1813 and text it back? Match old-fashioned lines to their modern meanings.</p></header>
+<section class="game" aria-label="Matching game">
+<div class="bar"><span class="tag" id="round"></span><strong id="score"></strong></div><progress id="progress" max="12" value="0" aria-label="Pairs matched"></progress>
+<p id="stage" class="stage" tabindex="-1"></p>
+<div class="board" id="board"><section><h2>01 / Archaic</h2><div id="old" class="stack"></div></section><section class="texts"><h2>02 / Gen Z text</h2><div id="modern" class="stack"></div></section></div>
+<p class="feedback" id="feedback" role="status" aria-live="polite">Pick a line and its matching text, in either order.</p>
+<div class="actions"><button id="next" class="action primary" type="button" hidden>Next round</button><button id="reset" class="action" type="button">Reshuffle &amp; restart</button></div>
+</section>
+<details id="answer-key"><summary>Answer key · all 12 pairs</summary><div class="key"><table><thead><tr><th scope="col">Archaic</th><th scope="col">Gen Z text</th><th scope="col">Decode</th></tr></thead><tbody><tr><td>Wherefore dost thou hide the letter?</td><td>why are you hiding the letter tho?</td><td>Wherefore means “why,” not “where.”</td></tr><tr><td>Return ere the lamps are lit.</td><td>be back before they turn the lights on</td><td>Ere means “before.”</td></tr><tr><td>I shall bring thy supper anon.</td><td>i’ll bring your dinner in a bit</td><td>Anon means “soon” here, not “anonymous.”</td></tr><tr><td>Her countenance brightened at the news.</td><td>her face lit up when she heard the news</td><td>Countenance means “face” or “facial expression” here.</td></tr><tr><td>The rattling window vexed him all night.</td><td>that rattling window got on his nerves all night</td><td>Vexed means “annoyed” here.</td></tr><tr><td>Though she disliked him, she was civil at dinner.</td><td>she didn’t like him but stayed polite at dinner</td><td>Civil means “polite” here, not “relating to citizens.”</td></tr><tr><td>The children were much diverted by the puppet show.</td><td>the kids thought the puppet show was really funny</td><td>Diverted means “amused” here, not “sent a different way.”</td></tr><tr><td>I was sensible of the risk in crossing the ice.</td><td>ngl i knew crossing the ice was risky</td><td>Sensible of means “aware of,” not “being practical about.”</td></tr><tr><td>He had a cheerful disposition, even on rainy days.</td><td>he was usually upbeat, even when it rained</td><td>Disposition means “usual temperament” here.</td></tr><tr><td>She affected indifference when her name was omitted.</td><td>she acted like she didn’t care when they left her name off</td><td>Affected means “pretended to feel” here, not “influenced.”</td></tr><tr><td>His apology was wanting in sincerity.</td><td>his apology didn’t sound genuine at all</td><td>Wanting in means “lacking,” not “wishing for.”</td></tr><tr><td>The magistrate would not brook another interruption.</td><td>the judge wasn’t gonna put up with being interrupted again</td><td>Brook means “tolerate” here, not “a small stream.”</td></tr></tbody></table></div></details>
+<footer>Original practice lines inspired by older English, not quotations or official SAT questions.</footer>
+</main>
+<script>
+'use strict';
+const pairs=[["Wherefore dost thou hide the letter?","why are you hiding the letter tho?","Wherefore means “why,” not “where.”"],["Return ere the lamps are lit.","be back before they turn the lights on","Ere means “before.”"],["I shall bring thy supper anon.","i’ll bring your dinner in a bit","Anon means “soon” here, not “anonymous.”"],["Her countenance brightened at the news.","her face lit up when she heard the news","Countenance means “face” or “facial expression” here."],["The rattling window vexed him all night.","that rattling window got on his nerves all night","Vexed means “annoyed” here."],["Though she disliked him, she was civil at dinner.","she didn’t like him but stayed polite at dinner","Civil means “polite” here, not “relating to citizens.”"],["The children were much diverted by the puppet show.","the kids thought the puppet show was really funny","Diverted means “amused” here, not “sent a different way.”"],["I was sensible of the risk in crossing the ice.","ngl i knew crossing the ice was risky","Sensible of means “aware of,” not “being practical about.”"],["He had a cheerful disposition, even on rainy days.","he was usually upbeat, even when it rained","Disposition means “usual temperament” here."],["She affected indifference when her name was omitted.","she acted like she didn’t care when they left her name off","Affected means “pretended to feel” here, not “influenced.”"],["His apology was wanting in sincerity.","his apology didn’t sound genuine at all","Wanting in means “lacking,” not “wishing for.”"],["The magistrate would not brook another interruption.","the judge wasn’t gonna put up with being interrupted again","Brook means “tolerate” here, not “a small stream.”"]];
+const el=id=>document.getElementById(id);
+const rounds=['Warm-up','Context clues','Trap words'];
+const shuffled=xs=>{const out=xs.slice();for(let i=out.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[out[i],out[j]]=[out[j],out[i]]}return out};
+let round, solved, choice, cards, misses, hints;
+function update(){el('round').textContent='Round '+(round+1)+' / 3';el('score').textContent=solved.size+' / 12 matched';el('progress').value=solved.size;el('next').hidden=solved.size===12||solved.size!==(round+1)*4;}
+function load(focus=false){
+ choice=[null,null];cards=[new Map(),new Map()];hints=0;
+ el('stage').textContent=rounds[round]+' · Match four pairs.';
+ el('feedback').textContent='Pick a line and its matching text, in either order.';
+ const ids=[0,1,2,3].map(i=>round*4+i);
+ const left=shuffled(ids);let right=shuffled(ids);if(right.every((n,i)=>n===left[i]))right.push(right.shift());
+ [left,right].forEach((order,col)=>{
+  const rail=el(col===0?'old':'modern');rail.replaceChildren();
+  order.forEach((id,index)=>{const b=document.createElement('button');b.type='button';b.className='card';b.setAttribute('aria-pressed','false');
+   const mark=document.createElement('span');mark.className='marker';mark.textContent=col===0?String(index+1).padStart(2,'0'):String.fromCharCode(65+index);mark.setAttribute('aria-hidden','true');
+   const line=document.createElement('span');line.textContent=pairs[id][col];
+   b.append(mark,line);rail.append(b);cards[col].set(id,b);b.addEventListener('click',()=>pick(col,id));
+  });
+ });update();if(focus)el('stage').focus();
+}
+function pick(col,id){
+ if(solved.has(id))return;
+ cards.flatMap(m=>Array.from(m.values())).forEach(b=>delete b.dataset.error);
+ if(choice[col]!==null)cards[col].get(choice[col]).setAttribute('aria-pressed','false');
+ if(choice[col]===id){choice[col]=null;el('feedback').textContent='Selection cleared. Pick another card.';return;}
+ choice[col]=id;cards[col].get(id).setAttribute('aria-pressed','true');
+ if(choice.includes(null)){el('feedback').textContent='Now choose its match in the other column.';return}
+ const [a,b]=choice;
+ if(a===b){
+  solved.add(a);[0,1].forEach(c=>{const item=cards[c].get(a);item.disabled=true;item.dataset.match='true';item.setAttribute('aria-pressed','false');item.firstChild.textContent='✓'});
+  choice=[null,null];hints=0;update();
+  const prefix=solved.size===12?'All 12 matched! '+(misses===0?'Perfect run. ':''):solved.size%4===0?'Round complete. ':'Match! ';
+  el('feedback').textContent=prefix+pairs[a][2];
+  if(solved.size===12){el('reset').focus()}else if(!el('next').hidden){el('next').focus()}else{Array.from(cards[0].values()).find(x=>!x.disabled)?.focus()}
+ }else{
+  misses++;hints++;
+  [0,1].forEach((c)=>{const item=cards[c].get(choice[c]);item.dataset.error='true';if(c===col)item.setAttribute('aria-pressed','false')});
+  choice[col]=null;
+  el('feedback').textContent=hints%2===0?'Not quite. Clue for the selected archaic or attempted line: '+pairs[a][2]:'Not quite. Read for the situation as well as the old word, then try another card.';
+ }
+}
+el('next').addEventListener('click',()=>{if(round<2&&solved.size===(round+1)*4){round++;load(true)}});
+function start(focus=false){round=0;misses=0;solved=new Set();load(focus);el('next').hidden=true}
+el('reset').addEventListener('click',()=>start(true));
+el('key-link').addEventListener('click',()=>el('answer-key').open=true);
+start();
+</script></body></html>
