@@ -1,0 +1,103 @@
+import {newRoom,join,command,view,botAct,tick,ROLES,SCENES,token} from "./engine.mjs";
+const app=document.querySelector("#app"),toastEl=document.querySelector("#toast");
+const cfg=window.WEREWOLF_CONFIG||{}, endpoint=cfg.endpoint||"/api", online=!!cfg.endpoint||["localhost","127.0.0.1"].includes(location.hostname)||!location.hostname.endsWith("github.io");
+let screen="home",session=null,current=null,lab=null,autoBots=false,preview=null,loading=false,lastSignature="",pollBusy=false,pollTimer=null,toastTimer=null;
+const esc=(x)=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const path=(s)=>new URL(s,document.baseURI).href;
+const media=k=>path("media/"+k+".jpg");
+const names=["Rowan","Elara","Silas","Mira","Alden","Lyra","Bram","Iris","Finn","Wren"];
+function notify(text){toastEl.textContent=text;toastEl.style.display="block";clearTimeout(toastTimer);toastTimer=setTimeout(()=>toastEl.style.display="none",3500)}
+function nav(extra=""){return `<header class="nav"><div class="brand"><span class="crest">☾</span><span>THE LAST VILLAGE</span></div>${extra||'<button class="ghost" data-action="home">Main menu</button>'}</header>`}
+function button(name,act,style="",attrs=""){return `<button class="${style}" data-action="${act}" ${attrs}>${esc(name)}</button>`}
+function avatar(p){return `<span class="avatar">${esc(p.name.slice(0,1).toUpperCase())}</span>`}
+function timer(v){return v.deadline||v.paused!==null?`<div class="clock" data-timer="${v.deadline||0}" data-paused="${v.paused??-1}">--:--</div>`:""}
+const phaseLabels={lobby:"Gather the village",roles:"Discover your fate",night:"The village sleeps",discussion:"The council speaks",vote:"Cast your verdict",runoff:"A final verdict",finished:"The tale is told",cinematic:"The story unfolds"};
+function phaseInfo(v){return `<div class="phase-info"><div><div class="kicker">${v.round?"DAY "+v.round:"LOBBY"}</div><h3>${phaseLabels[v.phase]||v.phase}</h3></div>${timer(v)}</div>`}
+function roster(v){return `<div class="roster">${v.players.map(p=>`<div class="person ${p.alive?"":"dead"} ${v.phase==="lobby"&&p.ready?"ready":""}">${avatar(p)}<span class="name">${esc(p.name)}</span><span class="status">${!p.alive?"Banishment / slain":v.phase==="lobby"?(p.ready?"Ready":"Joining"):"Alive"}${p.role?" · "+esc(ROLES[p.role]?.name):""}</span>${v.host&&v.phase==="lobby"?button("Remove","remove","ghost",`data-id="${p.id}"`):""}</div>`).join("")}</div>`}
+function roleCard(p){if(!p.role)return "";const r=ROLES[p.role];return `<section class="role ${p.role}"><div class="kicker">${esc(r.team)} allegiance</div><div class="sigil">${r.icon}</div><h2>${r.name}</h2><p>${r.desc}</p></section>`}
+function summary(e){if(!e)return "";if(e.person)return `${esc(e.person.name)} — ${esc(ROLES[e.person.role]?.name||"")}`;return e.type==="night"?"All villagers survived":e.type==="tie"?"The vote is tied":"No one was banished"}
+function eventLog(v){return v.history?.length?`<div class="panel history"><div class="kicker">Village chronicle</div>${v.history.slice(-8).reverse().map(e=>`<div class="event">Day ${e.round} · ${e.type==="night"?"Dawn":e.type==="tie"?"Runoff":"Trial"} · ${summary(e)}</div>`).join("")}</div>`:""}
+function renderScene(key,data,round){const s=SCENES[key];return `<section class="stage" data-scene="${key}" style="background-image:url('${media(key)}');background-size:cover;background-position:center"><video data-cinematic="${key}" src="${path("media/"+s.video+".mp4")}" poster="${media(key)}" muted autoplay playsinline preload="auto"></video><div class="kicker">${round?"CHAPTER "+round:"PROLOGUE"} · THE LAST VILLAGE</div><h2>${s.title}</h2><p>${s.line}</p>${data?.person?`<h3>${summary(data)}</h3>`:""}<div class="pill">Cinematic placeholder</div></section>`}
+function stage(v){if(v.phase==="cinematic")return renderScene(v.scene,v.sceneData,v.round);const key=["night","roles"].includes(v.phase)?"nightfall":v.phase==="finished"?(v.winner==="village"?"village_win":"wolves_win"):"dawn_safe";
+  const lines={roles:["Your fate is sealed","Check your phone. Do not reveal your secret role."],night:["The village sleeps","All players look at their phones and quietly complete the night phase."],discussion:["The council speaks","Discuss the night’s events. Who among you is the werewolf?"],vote:["Cast your verdict","Vote privately on your phone. The verdict is revealed once voting closes."],runoff:["A final verdict","The vote was tied. Choose from the remaining nominees on your phone."],finished:[v.winner==="village"?"The Village Wins":"The Wolves Win","The story has ended. Reveal your true allegiances."]};
+  const [title,line]=lines[v.phase]||["The Last Village","Gather your villagers."];
+  return `<section class="stage" style="background-image:url('${media(key)}');background-size:cover;background-position:center"><div class="kicker">CHAPTER ${v.round}</div><h2>${title}</h2><p>${line}</p>${["vote","runoff"].includes(v.phase)?`<span class="pill">${v.voted} / ${v.players.filter(p=>p.alive).length} votes received</span>`:""}</section>`
+}
+function host(v,inLab=false){const count=v.players.length,ready=v.players.filter(x=>x.ready).length,joinURL=new URL(location.href);joinURL.search="";joinURL.hash="";joinURL.searchParams.set("join",v.code);
+ if(v.phase==="lobby")return `<div class="lobby-layout"><section class="panel center"><div class="kicker">Gather your villagers</div><h2>Scan to join</h2><div class="room-code">${v.code}</div>${inLab?'<p>Simulation room • no network</p>':`<div class="qr" id="qr" data-url="${esc(joinURL.href)}"></div><p>Point your phone camera at the QR code</p>${button("Copy join link","copy","ghost",`data-url="${esc(joinURL.href)}"`)}`}</section><section class="panel"><div class="kicker">Before the moon rises</div><h2>${count} / 10 villagers</h2><p>${ready} ready. At least five players required.</p>${roster(v)}<div class="actions">${button("Begin the story","start","primary",count<5||!v.players.every(x=>x.ready)?"disabled":"")}</div></section></div>${inLab?"":`<div class="panel"><h3>Round timing</h3><div class="grid"><div><label>Night (seconds)</label><input data-setting="night" type="number" min="15" max="180" value="${v.settings.night}"></div><div><label>Discussion (seconds)</label><input data-setting="discussion" type="number" min="30" max="600" value="${v.settings.discussion}"></div><div><label>Voting (seconds)</label><input data-setting="vote" type="number" min="15" max="120" value="${v.settings.vote}"></div></div><p>${button("Save timing","settings","ghost")}</p></div>`}`;
+ return `${phaseInfo(v)}${stage(v)}<div class="actions" style="margin:14px 0">${v.phase!=="finished"?`${v.paused!==null?button("Resume","resume"):button("Pause","pause")}${button("+30 sec","extend","ghost",v.paused!==null?"disabled":"")}${button(v.phase==="cinematic"?"Skip cinematic":"Advance phase","skip","primary")}`:button("Play again","reset","primary")}</div>${roster(v)}${v.phase==="finished"?'<div class="panel center"><h3>All roles have been revealed.</h3><p>Start a new game with the same villagers.</p></div>':""}${eventLog(v)}`
+}
+function choices(v,p,kind){const isNight=kind==="night";let list=v.players.filter(x=>x.alive&&(isNight?(p.role==="wolf"?!p.pack.includes(x.id):p.role==="seer"?x.id!==p.id:true):x.id!==p.id&&(v.phase!=="runoff"||v.runoff.includes(x.id))));
+ const selected=isNight?p.action:p.vote;
+ return `<div class="choices">${list.map(x=>`<button class="choice ${selected===x.id?"selected":""}" data-action="${kind}" data-target="${x.id}" data-player="${p.id}" ${v.paused!==null?"disabled":""}>${avatar(x)}<span>${esc(x.name)}${selected===x.id?" ✓":""}</span></button>`).join("")}</div>${selected?'<p class="success">Choice received. You can change it until time expires.</p>':"<small>Tap a name to confirm your choice.</small>"}`
+}
+function player(v,inLab=false){const p=v.own;if(!p)return "";
+ const head=`<div class="phase-info"><div><div class="kicker">ROOM ${v.code}</div><h3>${esc(p.name)}</h3></div>${timer(v)}</div>`;
+ if(v.phase==="lobby")return head+`<section class="panel center"><div class="kicker">The village gathers</div><h2>Hello, ${esc(p.name)}</h2><p>Wait for everyone to join. Your role will appear when the story begins.</p>${button(p.ready?"✓ Ready — tap to undo":"I'm ready","ready",p.ready?"ghost":"primary",`data-player="${p.id}" data-ready="${!p.ready}"`)}</section>`;
+ if(v.phase==="finished")return head+`<section class="panel center"><h2>${v.winner==="village"?"The village wins":"The wolves win"}</h2><p>${(p.role==="wolf")===(v.winner==="wolves")?"Your team won!":"Your team was defeated."}</p></section>${roleCard(p)}`;
+ if(!p.alive)return head+`<section class="panel center"><div class="kicker">Spectator</div><h2>Your story has ended</h2><p>You're out of the game. Watch the TV, but keep secret information to yourself.</p></section>${roleCard(p)}`;
+ let input="";
+ if(v.phase==="night"){
+  if(p.role==="villager")input=`<section class="panel center"><h3>Rest until dawn</h3><p>Stay silent. The night will pass on its own.</p>${button(p.action?"✓ Resting":"Rest","night",p.action?"ghost":"primary",`data-player="${p.id}" ${p.action||v.paused!==null?"disabled":""}`)}</section>`;
+  else input=`<section class="panel"><h3>${p.role==="wolf"?"Choose your prey":p.role==="seer"?"Who do you investigate?":"Who do you protect?"}</h3>${choices(v,p,"night")}</section>`;
+ }else if(["vote","runoff"].includes(v.phase)){input=`<section class="panel"><h3>${v.phase==="runoff"?"Break the tie":"Who should be banished?"}</h3>${choices(v,p,"vote")}</section>`}
+ else if(v.phase==="discussion")input=`<section class="panel center"><h3>Talk to your village</h3><p>Accuse, defend and deliberate in person. Voting begins when the timer ends.</p></section>`;
+ else input=`<section class="panel center"><h3>${phaseLabels[v.phase]}</h3><p>${v.phase==="roles"?"Read your role and keep it secret.":"Look at the shared screen."}</p></section>`;
+ const pack=p.role==="wolf"&&p.pack.length>1?`<p class="note">Your pack: ${v.players.filter(x=>p.pack.includes(x.id)&&x.id!==p.id).map(x=>esc(x.name)).join(", ")}</p>`:"";
+ const visions=p.visions.length?`<section class="panel"><h3>Private visions</h3>${p.visions.map(x=>`<p>Night ${x.round}: <strong>${esc(x.name)}</strong> is ${x.wolf?"a werewolf":"not a werewolf"}.</p>`).join("")}</section>`:"";
+ return head+roleCard(p)+pack+input+visions;
+}
+function home(){return nav('<span class="pill">5–10 players · 20–30 min</span>')+`<section class="hero"><div class="hero-inner"><div class="kicker">A cinematic social deduction game</div><h1>THE LAST<br>VILLAGE</h1><div class="subtitle">Trust no one. Survive the night.</div><p>A curse haunts the kingdom. One screen tells the story. Every phone holds a secret.</p><div class="actions">${button("Host a game","host-form","primary")}${button("Join a village","join-form")}${button("Solo test lab","lab","ghost")}</div></div></section><main class="container"><div class="grid"><article class="panel"><div class="kicker">I · The night</div><h3>Hidden allegiances</h3><p>Wolves hunt, the healer protects, the seer investigates. Each player acts privately.</p></article><article class="panel"><div class="kicker">II · The day</div><h3>Speak and suspect</h3><p>Discuss what happened, decide whom to trust, and cast your verdict.</p></article><article class="panel"><div class="kicker">III · The story</div><h3>A cinematic reckoning</h3><p>Your choices change the next scene. Only one faction inherits the village.</p></article></div></main><div class="footer">THE LAST VILLAGE · PARTY EDITION</div>`}
+function form(k){const joinCode=new URLSearchParams(location.search).get("join")||"";return nav()+`<main class="container"><section class="panel form"><div class="kicker">${k==="host-form"?"Host screen":"Player controller"}</div><h2>${k==="host-form"?"Create a village":"Join a village"}</h2>${k==="host-form"?'<p>Open this screen on a TV or laptop, then scan its QR code with each player’s phone.</p>':`<label for="code">Room code</label><input id="code" maxlength="6" autocapitalize="characters" autocomplete="off" value="${esc(joinCode)}" placeholder="ABC234"><label for="name">Your nickname</label><input id="name" maxlength="24" autocomplete="nickname" placeholder="Name"> `}<div class="actions">${button(k==="host-form"?"Create room":"Enter village",k==="host-form"?"create":"join","primary",loading?"disabled":"")}${button("Back","home","ghost")}</div>${!online?'<p class="note">Live server is not configured on this deployment. Solo lab works offline.</p>':""}</section></main>`}
+function labView(){if(!lab)return "";const hv=view(lab,lab.hostToken);return nav('<span class="pill">SOLO LAB · SECRETS VISIBLE</span>')+`<main class="container"><div class="lab-controls"><label style="margin:0">Villagers</label><select id="sim-count">${[5,6,7,8,9,10].map(n=>`<option ${n===lab.players.length?"selected":""}>${n}</option>`).join("")}</select>${button("New simulation","lab-reset")}${button(autoBots?"Bots ON":"Bots OFF","bots",autoBots?"primary":"ghost")}${button("Fill choices","fill")}${button("Advance / skip","skip","primary",hv.phase==="lobby"||hv.phase==="finished"?"disabled":"")}${button("Main menu","home","ghost")}</div><div class="kicker">Shared display</div>${host(hv,true)}<div class="lab-heading"><h2>Simulated phones</h2><span class="pill">All roles visible only here</span></div><div class="lab-grid">${lab.players.map(p=>`<article class="lab-phone">${player(view(lab,p.token),true)}</article>`).join("")}</div><div class="lab-heading"><h2>Cinematic previews</h2></div><p>Preview any placeholder without advancing the game.</p><div class="scene-gallery">${Object.entries(SCENES).map(([k,s])=>`<button data-action="preview" data-key="${k}"><img src="${media(k)}" alt=""><span>${esc(s.title)}</span></button>`).join("")}</div>${preview?`<div class="panel" id="scene-preview">${renderScene(preview,null,0)}${button("Close preview","close-preview","ghost")}</div>`:""}</main>`}
+function render(force=false){
+ let content,signature=JSON.stringify([screen,current,lab,autoBots,preview,loading]);if(!force&&signature===lastSignature){updateTimers();return}lastSignature=signature;
+ // Preserve playback across unrelated state updates within the same cinematic.
+ const oldVideo=app.querySelector(".stage video"),oldKey=oldVideo?.dataset.cinematic;
+ if(screen==="home")content=home();else if(screen.endsWith("-form"))content=form(screen);else if(screen==="lab")content=labView();else if(screen==="host"&&current)content=nav(`<span class="pill">ROOM ${esc(current.code)}</span>`)+`<main class="container">${host(current)}</main>`;else if(screen==="player"&&current)content=nav('<span class="pill">PRIVATE CONTROLLER</span>')+`<main class="phone">${player(current)}</main>`;else content=home();
+ app.innerHTML=content;
+ const newVideo=app.querySelector(".stage video");if(newVideo&&oldVideo&&newVideo.dataset.cinematic===oldKey&&oldVideo.currentTime<oldVideo.duration){newVideo.replaceWith(oldVideo)}
+ const qr=app.querySelector("#qr");if(qr){try{const q=window.qrcode(0,"M");q.addData(qr.dataset.url);q.make();qr.innerHTML=q.createSvgTag({cellSize:5,margin:3,scalable:true})}catch{qr.textContent="Use the room code above";}}
+ // Settings inputs should not be re-rendered while the user is editing.
+ updateTimers();
+}
+function updateTimers(){document.querySelectorAll("[data-timer]").forEach(el=>{const paused=+el.dataset.paused,ms=paused>=0?paused:Math.max(0,+el.dataset.timer-Date.now()),n=Math.ceil(ms/1000);el.textContent=(paused>=0?"Ⅱ ":"")+Math.floor(n/60)+":"+String(n%60).padStart(2,"0")})}
+async function request(body){const headers={"content-type":"application/json"};if(cfg.publishableKey){headers.apikey=cfg.publishableKey;headers.authorization="Bearer "+cfg.publishableKey}const r=await fetch(endpoint,{method:"POST",headers,body:JSON.stringify(body),cache:"no-store"});return await r.json()}
+function saveSession(s,kind){session=s;localStorage.setItem("last-village-"+kind,JSON.stringify(s));localStorage.setItem("last-village-active",kind)}
+function restore(kind){try{return JSON.parse(localStorage.getItem("last-village-"+kind)||"null")}catch{return null}}
+function stopPolling(){clearInterval(pollTimer);pollTimer=null}
+function startPolling(){stopPolling();pollTimer=setInterval(poll,1600)}
+async function poll(){if(pollBusy||!session||!["host","player"].includes(screen))return;pollBusy=true;try{const result=await request({op:"poll",...session});if(result.ok){current=result.view;render()}else{notify(result.error);if(/expired|unknown seat|not found/i.test(result.error)){stopPolling();screen="home";session=null;render(true)}}}catch{notify("Connecting… check your internet connection.")}finally{pollBusy=false}}
+async function liveAction(op,data){if(!session||loading)return;loading=true;
+ try{const r=await request({op:"action",...session,action:op,data:{...data,phaseId:current.phaseId}});if(r.view)current=r.view;if(!r.ok)notify(r.error);render(true)}catch{notify("Connection lost. Try again.")}finally{loading=false}}
+function newLab(n=8){lab=newRoom("DEMO23",token(),{night:60,discussion:150,vote:35});for(let i=0;i<n;i++){const p=join(lab,names[i]);p.ready=true}preview=null;screen="lab";autoBots=false;render(true)}
+function fillBots(){if(!lab)return;const phase=lab.phase,phaseId=lab.phaseId;for(const p of lab.players){if(lab.phaseId!==phaseId)break;try{botAct(lab,p)}catch{}}}
+async function dispatch(el){const action=el.dataset.action;
+ if(action==="home"){screen="home";stopPolling();current=null;session=null;lab=null;preview=null;history.replaceState(null,"",location.pathname);render(true);return}
+ if(action==="host-form"||action==="join-form"){screen=action;render(true);return}
+ if(action==="lab"){stopPolling();newLab();return}
+ if(action==="lab-reset"){newLab(+(document.getElementById("sim-count")?.value||8));return}
+ if(action==="bots"){autoBots=!autoBots;if(autoBots)fillBots();render(true);return}
+ if(action==="fill"){fillBots();render(true);return}
+ if(action==="preview"){preview=el.dataset.key;render(true);document.getElementById("scene-preview")?.scrollIntoView({behavior:"smooth"});return}
+ if(action==="close-preview"){preview=null;render(true);return}
+ if(action==="copy"){try{await navigator.clipboard.writeText(el.dataset.url);notify("Join link copied.")}catch{notify(el.dataset.url)}return}
+ if(action==="create"||action==="join"){
+   if(loading)return;if(!online){notify("Live backend is not configured. Use solo lab.");return}
+   loading=true;el.disabled=true;
+   try{
+    let result;if(action==="create")result=await request({op:"create"});
+    else{const code=document.getElementById("code").value.toUpperCase().trim(),name=document.getElementById("name").value,old=restore("player");
+      result=await request({op:"join",code,name,token:old?.code===code?old.token:undefined})}
+    if(!result.ok)throw Error(result.error);const kind=action==="create"?"host":"player";saveSession(result.session,kind);current=result.view;screen=kind;history.replaceState(null,"",location.pathname+(kind==="player"?"?join="+session.code:"?host="+session.code));startPolling();render(true);
+   }catch(e){notify(e.message||"Could not connect.");el.disabled=false}finally{loading=false}return;
+ }
+ const data={target:el.dataset.target,id:el.dataset.id,ready:el.dataset.ready==="true"};
+ if(action==="settings"){document.querySelectorAll("[data-setting]").forEach(x=>data[x.dataset.setting]=+x.value)}
+ if(screen==="lab"){try{const t=el.dataset.player?lab.players.find(p=>p.id===el.dataset.player)?.token:lab.hostToken;command(lab,t,action,{...data,phaseId:lab.phaseId});if(autoBots)fillBots();render(true)}catch(e){notify(e.message)}}
+ else await liveAction(action,data);
+}
+app.addEventListener("click",e=>{const el=e.target.closest("[data-action]");if(el&&!el.disabled)dispatch(el)});
+app.addEventListener("keydown",e=>{if(e.key==="Enter"&&screen==="join-form"&&e.target.tagName==="INPUT"){e.preventDefault();const b=app.querySelector('[data-action="join"]');if(b)dispatch(b)}});
+setInterval(()=>{updateTimers();if(screen==="lab"&&lab){try{if(tick(lab)){if(autoBots)fillBots();render(true)}}catch(e){notify(e.message)}}},250);
+(async()=>{const q=new URLSearchParams(location.search),joinCode=q.get("join"),hostCode=q.get("host");if(joinCode||hostCode){const kind=joinCode?"player":"host",old=restore(kind);if(old?.code===(joinCode||hostCode)){try{const r=await request({op:"poll",...old});if(r.ok){session=old;current=r.view;screen=kind;startPolling();render(true);return}}catch{}}screen=joinCode?"join-form":"host-form"}render(true)})();

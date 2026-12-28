@@ -1,0 +1,39 @@
+import {newRoom,roomCode,token,join,tick,command,view} from "./engine.mjs";
+// Store interface: create(code,state): boolean; load(code): {state,version}|null;
+// save(code,version,state): boolean. CAS prevents double resolution.
+// Only projected views and the caller's own session token leave the server.
+export async function handle(body,store){
+  try{
+    const now=Date.now(),op=body?.op;
+    if(op==="create"){
+      for(let i=0;i<8;i++){const code=roomCode(),host=token(),s=newRoom(code,host,body.settings,now);
+        if(await store.create(code,s))return {ok:true,session:{code,token:host},view:view(s,host)}}
+      throw Error("Could not allocate a room. Retry.");
+    }
+    const code=String(body?.code??"").trim().toUpperCase();
+    if(!/^[A-Z2-9]{6}$/.test(code))throw Error("Enter a valid six-character room code.");
+    for(let tryNo=0;tryNo<8;tryNo++){
+      const record=await store.load(code);if(!record)throw Error("Room not found. Check the room code.");
+      const s=record.state;if(now-s.created>86400000)throw Error("This room has expired.");
+      let session=null;const t=String(body.token??"");
+      if(op==="join"){
+        // An existing token should resume the same seat. A player cannot
+        // create a second seat by replaying a join with a valid token.
+        const existing=s.players.find(x=>x.token===t);
+        if(existing)return {ok:true,session:{code,token:t},view:view(s,t)};
+        const p=join(s,body.name,token(),now);session={code,token:p.token};
+        if(await store.save(code,record.version,s))return {ok:true,session,view:view(s,p.token)};
+      }else{
+        // Check caller before allowing poll-driven clock advancement.
+        view(s,t);
+        const changed=tick(s,now);
+        if(op==="poll"){if(!changed||await store.save(code,record.version,s))return {ok:true,view:view(s,t)};continue}
+        if(op!=="action")throw Error("Unknown operation.");
+        if(changed){if(await store.save(code,record.version,s))return {ok:false,error:"The phase has changed.",view:view(s,t)};continue}
+        command(s,t,String(body.action??""),body.data??{},now);
+        if(await store.save(code,record.version,s))return {ok:true,view:view(s,t)};
+      }
+    }
+    throw Error("Room is busy. Please retry.");
+  }catch(e){return {ok:false,error:e instanceof Error?e.message:"Request failed."}}
+}
