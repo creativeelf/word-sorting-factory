@@ -171,3 +171,43 @@ test("protocol projection hides private pack votes and old role-bearing eliminat
   const r=await request(t);assert.ok(r.ok);assertPublicRolesHidden(r.view);
  }
 });
+
+test("successful verdict lasts ten seconds and reveals closed daytime ballots only",()=>{
+ const s=setup(5);night(s);vote(s);const [a,b,c,d,e]=s.players;
+ act(s,a,"vote",{target:b.id});act(s,a,"vote",{target:c.id});act(s,b,"vote",{target:c.id});
+ for(const tok of [s.hostToken,...s.players.map(p=>p.token)]){
+  const v=view(s,tok);assert.equal(v.phase,"vote");assert.equal(v.sceneData,null);assert.ok(!("votes" in v));assert.ok(!v.history.some(x=>x.ballots));
+ }
+ act(s,d,"vote",{target:c.id});host(s);
+ assert.equal(s.scene,"trial");assert.equal(s.deadline,t+10000);assert.equal(SCENES.trial_none.duration,6);
+ assert.equal(tick(s,t+9999),false);
+ const expected={kind:"vote",rows:[{voter:{id:a.id,name:a.name},target:{id:c.id,name:c.name}},{voter:{id:b.id,name:b.name},target:{id:c.id,name:c.name}},{voter:{id:c.id,name:c.name},target:null},{voter:{id:d.id,name:d.name},target:{id:c.id,name:c.name}},{voter:{id:e.id,name:e.name},target:null}]};
+ for(const tok of [s.hostToken,...s.players.map(p=>p.token)]){
+  const v=view(s,tok);assert.deepEqual(v.sceneData.ballots,[expected]);assert.deepEqual(v.history.at(-1).ballots,[expected]);assertPublicRolesHidden(v);
+ }
+ assert.equal(tick(s,t+10000),true);
+});
+test("runoff stores closed first round privately until final verdict; includes both rounds and no-vote seats",()=>{
+ const s=setup(6);night(s);vote(s);const [a,b,c,d,e,f]=s.players;
+ for(const [p,x] of [[a,b],[b,a],[c,a],[d,a],[e,b],[f,b]])act(s,p,"vote",{target:x.id});
+ assert.equal(s.phase,"runoff");
+ for(const tok of [s.hostToken,...s.players.map(p=>p.token)]){const v=view(s,tok);assert.ok(!("pendingDayBallot" in v));assert.ok(!v.history.at(-1).ballots);assert.equal(v.sceneData,null)}
+ act(s,a,"vote",{target:b.id});act(s,b,"vote",{target:a.id});act(s,c,"vote",{target:b.id});act(s,d,"vote",{target:b.id});host(s);
+ assert.equal(s.scene,"trial");assert.equal(s.sceneData.person.id,b.id);const r=view(s,s.hostToken).sceneData.ballots;
+ assert.deepEqual(r.map(x=>x.kind),["vote","runoff"]);assert.equal(r[0].rows.length,6);assert.equal(r[1].rows.length,6);
+ assert.equal(r[0].rows.find(x=>x.voter.id===c.id).target.id,a.id);assert.equal(r[1].rows.find(x=>x.voter.id===c.id).target.id,b.id);assert.equal(r[1].rows.find(x=>x.voter.id===e.id).target,null);
+ assert.equal(s.pendingDayBallot,null);
+ // Even if a historical copy contains private data, the projection remains name/ID only.
+ s.sceneData.ballots[0].rows[0].voter.role=a.role;s.sceneData.ballots[0].rows[0].voter.token=a.token;s.sceneData.ballots[1].rows[0].target.role=b.role;
+ for(const tok of [s.hostToken,...s.players.map(p=>p.token)]){const v=view(s,tok);assertPublicRolesHidden(v);for(const b of v.sceneData.ballots)for(const r of b.rows){assert.deepEqual(Object.keys(r.voter).sort(),["id","name"]);if(r.target)assert.deepEqual(Object.keys(r.target).sort(),["id","name"]);}}
+});
+test("legacy runoff without snapshot and no-banish verdict remain compatible",()=>{
+ const s=setup(6);night(s);vote(s);const [a,b,c,d,e,f]=s.players;
+ for(const [p,x] of [[a,b],[b,a],[c,a],[d,a],[e,b],[f,b]])act(s,p,"vote",{target:x.id});
+ delete s.pendingDayBallot; // previously saved room, original ballots cannot be reconstructed
+ host(s);assert.equal(s.scene,"trial_none");assert.equal(s.deadline,t+6000);const v=view(s,s.hostToken);assert.equal(v.sceneData.ballots.length,1);assert.equal(v.sceneData.ballots[0].kind,"runoff");assert.ok(v.sceneData.ballots[0].rows.every(r=>r.target===null));assert.ok(v.players.every(p=>p.alive));
+});
+test("night events never project injected ballot records, prior history remains valid",()=>{
+ const s=setup(5);night(s);host(s);const v=s.history.at(-1);v.ballots=[{kind:"vote",rows:[{voter:s.players[0],target:s.players[1]}]}];
+ for(const tok of [s.hostToken,...s.players.map(p=>p.token)])assert.ok(!("ballots" in view(s,tok).sceneData));
+});

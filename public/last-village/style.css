@@ -10,3 +10,23 @@ body:before{opacity:.035}.qr{position:relative;z-index:4}.stage video{pointer-ev
 
 /* A living werewolf's private, live view of the other wolves' choices. */
 .pack-votes{margin:10px 0 13px;padding:10px 12px;border:1px solid #80575a;border-radius:7px;background:#281e24}.pack-votes .kicker{color:#f0b8ab;margin:0 0 7px}.pack-vote-list{display:grid;gap:4px}.pack-vote-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px;align-items:center;font-size:.88rem;color:#f0d7cb}.pack-vote-row>span,.pack-vote-status{overflow-wrap:anywhere}.pack-vote-status{justify-self:end;text-align:right;font-size:.81rem;color:#d1c0b5}.pack-vote-status.cast{color:#f4cb77}.lab-phone .pack-votes{padding:7px}.lab-phone .pack-vote-row{font-size:.72rem}.lab-phone .pack-vote-status{font-size:.68rem}
+
+/* Shared-TV clock stays on the right, above the stage and roster. */
+.host-phase{position:sticky;top:0;z-index:6;background:#10141bf5;border:1px solid #695437;border-radius:8px;padding:10px 18px;margin:0 0 14px;box-shadow:0 6px 14px #0005}
+.host-phase .phase-info{margin:0;flex-wrap:nowrap;gap:12px;min-height:66px}
+.host-phase .phase-info>div:first-child{min-width:0;overflow-wrap:anywhere}
+.host-phase .clock{margin-left:auto;flex:0 0 auto;font-size:clamp(2.5rem,5vw,4.5rem);line-height:1;letter-spacing:.015em;text-shadow:0 2px 8px #000}
+.host-phase.lab-host-phase{position:relative;z-index:auto}
+.verdict-layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px;align-items:stretch}
+.verdict-layout .stage{height:100%;min-height:375px}
+.ballot-board{min-width:0;padding:16px 18px;display:flex;flex-direction:column;gap:8px}
+.ballot-board h3{font-size:clamp(1.3rem,2.2vw,2rem);margin:0}
+.ballot-table-wrap{min-width:0}
+.ballot-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:clamp(.85rem,1.15vw,1.1rem);font-variant-numeric:tabular-nums}
+.ballot-table th,.ballot-table td{padding:7px 5px;text-align:left;overflow-wrap:anywhere;border-bottom:1px solid #514637;line-height:1.2}
+.ballot-table thead th{color:#e1bc7b;font-size:.82em;text-transform:uppercase;letter-spacing:.06em}
+.ballot-table tbody th{color:#eee0c7;font-weight:600}
+.ballot-table td.cast{color:#f4cb77;font-weight:600}
+.ballot-table td.no-vote{color:#a9a298;font-style:italic}
+@media(max-width:900px){.verdict-layout{grid-template-columns:minmax(0,1fr)}.verdict-layout .stage{height:min(46vh,400px);min-height:250px}.ballot-table{font-size:1rem}}
+@media(max-width:540px){.host-phase{padding:9px 10px}.host-phase .phase-info{min-height:48px;gap:7px}.host-phase .phase-info h3{font-size:1.02rem}.host-phase .clock{font-size:2.45rem}.ballot-board{padding:12px}.ballot-table{font-size:.83rem}.ballot-table th,.ballot-table td{padding:6px 3px}}

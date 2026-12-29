@@ -13,7 +13,7 @@ export const SCENES = {
   nightfall:{title:"Night Falls",line:"Bolts slide shut. Somewhere in the forest, a howl answers the moon.",duration:6,video:"nightfall"},
   dawn_attack:{title:"The Morning Bell",line:"The village wakes to terrible news.",duration:8,video:"dawn_attack"},
   dawn_safe:{title:"A Quiet Dawn",line:"By fortune or vigilance, every villager has survived the night.",duration:7,video:"dawn_safe"},
-  trial:{title:"The Village Has Spoken",line:"The verdict has been delivered.",duration:7,video:"trial"},
+  trial:{title:"The Village Has Spoken",line:"The verdict has been delivered.",duration:10,video:"trial"},
   trial_none:{title:"An Unsettled Verdict",line:"The village could not agree. No one is banished today.",duration:6,video:"trial_none"},
   village_win:{title:"The Curse is Broken",line:"The last werewolf has fallen. The village endures.",duration:10,video:"village_win"},
   wolves_win:{title:"The Wolves Prevail",line:"The last light fades. The forest claims the village.",duration:10,video:"wolves_win"}
@@ -52,11 +52,11 @@ function start(s,now){if(s.players.length<5||s.players.length>10)fail("Need 5–
 }
 function winner(s){const living=alive(s),w=living.filter(p=>p.role==="wolf").length,faction=living.filter(p=>wolfFaction(p.role)).length;return w===0?"village":faction>=living.length-faction?"wolves":null}
 function conclude(s,now){const w=winner(s);if(!w)return false;s.winner=w;cinematic(s,w==="village"?"village_win":"wolves_win","finished",now);return true}
-function nightfall(s,now){clearNight(s);s.votes={};s.runoff=[];cinematic(s,"nightfall","night",now)}
+function nightfall(s,now){clearNight(s);s.pendingDayBallot=null;s.votes={};s.runoff=[];cinematic(s,"nightfall","night",now)}
 function enter(s,p,now){s.scene=null;s.sceneData=null;s.next=null;if(p==="roles")phase(s,p,s.settings.role,now);
  else if(p==="night"){clearNight(s);phase(s,p,s.settings.night-(hasWitchWindow(s)?witchSeconds(s):0),now)}
  else if(p==="discussion"){if(!conclude(s,now))phase(s,p,s.settings.discussion,now)}
- else if(p==="vote"){s.votes={};phase(s,p,s.settings.vote,now)}
+ else if(p==="vote"){s.pendingDayBallot=null;s.votes={};phase(s,p,s.settings.vote,now)}
  else if(p==="runoff"){s.votes={};phase(s,p,s.settings.runoff,now)}
  else if(p==="nextnight"){if(!conclude(s,now)){s.round++;nightfall(s,now)}}
  else if(p==="finished")phase(s,"finished",null,now);
@@ -83,12 +83,22 @@ function resolveNight(s,now){
   clearNight(s);
   cinematic(s,people.length?"dawn_attack":"dawn_safe","discussion",now,evt)
 }
+// Snapshot only the closed daytime ballot, before the banished seat becomes dead.
+function closeBallot(s){
+  const person=p=>p?{id:p.id,name:p.name}:null;
+  return {kind:s.phase==="runoff"?"runoff":"vote",rows:alive(s).map(p=>({voter:person(p),target:person(getPlayer(s,s.votes[p.id]))}))};
+}
 function resolveVote(s,now){
-  const {scores,top}=tally(Object.values(s.votes));
-  if(top.length>1&&s.phase==="vote"){s.runoff=top;s.history.push({round:s.round,type:"tie",scores});enter(s,"runoff",now);return}
+  const {scores,top}=tally(Object.values(s.votes)),closed=closeBallot(s);
+  if(top.length>1&&s.phase==="vote"){
+    s.pendingDayBallot=closed; // private until the final verdict, never shown during live runoff
+    s.runoff=top;s.history.push({round:s.round,type:"tie",scores});enter(s,"runoff",now);return
+  }
+  const ballots=s.phase==="runoff"&&s.pendingDayBallot?[s.pendingDayBallot,closed]:[closed];
+  s.pendingDayBallot=null;
   const killed=top.length===1?getPlayer(s,top[0]):null;
   if(killed)killed.alive=false;
-  const evt={round:s.round,type:"vote",person:killed?{id:killed.id,name:killed.name}:null,scores};s.history.push(evt);
+  const evt={round:s.round,type:"vote",person:killed?{id:killed.id,name:killed.name}:null,scores,ballots};s.history.push(evt);
   cinematic(s,killed?"trial":"trial_none","nextnight",now,evt)
 }
 function forward(s,now){
@@ -112,7 +122,7 @@ export function command(s,t,op,data={},now=Date.now()){
     else if(op==="extend"&&s.deadline){s.deadline+=30_000}
     else if(op==="remove"&&s.phase==="lobby"){s.players=s.players.filter(x=>x.id!==data.id)}
     else if(op==="settings"&&s.phase==="lobby"){s.settings=publicSettings(data)}
-    else if(op==="reset"&&s.phase==="finished"){s.players.forEach(p=>{p.role=null;p.alive=true;p.ready=false;p.visions=[];p.potions=null});s.round=0;s.history=[];s.winner=null;s.scene=null;s.sceneData=null;clearNight(s);s.votes={};s.runoff=[];phase(s,"lobby",null,now)}
+    else if(op==="reset"&&s.phase==="finished"){s.players.forEach(p=>{p.role=null;p.alive=true;p.ready=false;p.visions=[];p.potions=null});s.round=0;s.history=[];s.winner=null;s.scene=null;s.sceneData=null;clearNight(s);s.votes={};s.pendingDayBallot=null;s.runoff=[];phase(s,"lobby",null,now)}
     else fail("This host action isn't available.");
   }else{
     if(op==="ready"&&s.phase==="lobby"){p.ready=Boolean(data.ready)}
@@ -145,6 +155,9 @@ function publicEvent(e){
   if("person" in e)out.person=person(e.person);
   if(Array.isArray(e.people))out.people=e.people.map(person).filter(Boolean);
   if(e.scores)out.scores={...e.scores};
+  // Only finalized verdict events can expose closed daytime ballots. Explicit
+  // allowlist prevents stored role/token/night-action fields from leaking.
+  if(e.type==="vote"&&Array.isArray(e.ballots))out.ballots=e.ballots.filter(b=>b&&["vote","runoff"].includes(b.kind)&&Array.isArray(b.rows)).map(b=>({kind:b.kind,rows:b.rows.filter(r=>r?.voter).map(r=>({voter:person(r.voter),target:person(r.target)}))}));
   return out;
 }
 function privatePackVotes(s,p){
