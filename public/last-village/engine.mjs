@@ -10,7 +10,7 @@ export const ROLES = {
 };
 export const SCENES = {
   intro:{title:"The Last Village",line:"An ancient curse awakens. Among you, the wolves walk unseen.",duration:10,video:"intro"},
-  nightfall:{title:"Night Falls",line:"Bolts slide shut. Somewhere in the forest, a howl answers the moon.",duration:6,video:"nightfall"},
+  nightfall:{title:"Night Falls",line:"Bolts slide shut. Somewhere in the forest, a howl answers the moon.",duration:10,video:"nightfall"},
   dawn_attack:{title:"The Morning Bell",line:"The village wakes to terrible news.",duration:8,video:"dawn_attack"},
   dawn_horror:{title:"The Morning Bell",line:"The village wakes to terrible news.",duration:14,video:"dawn_horror"},
   dawn_attack_wolf:{title:"The Morning Bell",line:"The village wakes to terrible news.",duration:8,video:"dawn_attack_wolf"},
