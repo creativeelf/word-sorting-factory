@@ -1,9 +1,11 @@
 // The authoritative game state is server-only in live mode. Solo lab imports this
 // exact engine, so all phase and role rules are exercised without a backend.
 export const ROLES = {
-  wolf:{name:"Werewolf",icon:"✦",team:"Wolves",desc:"Choose a villager to hunt each night. Your pack wins when it equals or outnumbers the village."},
+  wolf:{name:"Werewolf",icon:"✦",team:"Wolves",desc:"Choose a villager to hunt each night. Your faction wins when it equals or outnumbers the village, provided at least one werewolf survives."},
   seer:{name:"Seer",icon:"◉",team:"Village",desc:"Investigate one living player each night to learn whether they are a werewolf."},
-  doctor:{name:"Healer",icon:"✚",team:"Village",desc:"Protect one living player each night, including yourself. A protected victim survives."},
+  doctor:{name:"Healer",icon:"✚",team:"Village",desc:"Protect one living player each night, including yourself, from the wolves’ attack. Poison bypasses your protection."},
+  witch:{name:"Witch",icon:"✧",team:"Village",desc:"After the hunt, you alone learn the wolves’ target and may use one rescue potion and one poison potion per game. Both are optional."},
+  minion:{name:"Minion",icon:"☽",team:"Wolves",desc:"You know the werewolves, but they do not know you. Mislead the village and help the pack win through voting. The seer sees you as not a werewolf."},
   villager:{name:"Villager",icon:"⚒",team:"Village",desc:"Discuss the day's events and vote to banish the werewolves. At night, rest."}
 };
 export const SCENES = {
@@ -22,8 +24,8 @@ export const token=()=>crypto.randomUUID().replaceAll("-","")+crypto.randomUUID(
 export function roomCode(){const a=crypto.getRandomValues(new Uint8Array(6));return Array.from(a,x=>alphabet[x%alphabet.length]).join("")}
 export function publicSettings(x={}){const n=(v,d,min,max)=>Math.max(min,Math.min(max,Number.isFinite(+v)?Math.trunc(+v):d));return {night:n(x.night,60,15,180),discussion:n(x.discussion,150,30,600),vote:n(x.vote,35,15,120),runoff:30,role:18,cinematic:true}}
 const fail=(message)=>{throw new Error(message)};
-export function newRoom(code,hostToken,settings={},now=Date.now()){
-  return {code,hostToken,created:now,updated:now,phase:"lobby",phaseId:1,round:0,deadline:null,paused:null,settings:publicSettings(settings),players:[],actions:{},votes:{},runoff:[],scene:null,sceneData:null,history:[],winner:null};
+export function newRoom(code,hostToken,settings={},now=Date.now(),rulesVersion=2){
+  return {code,hostToken,rulesVersion,created:now,updated:now,phase:"lobby",phaseId:1,round:0,deadline:null,paused:null,settings:publicSettings(settings),players:[],actions:{},votes:{},runoff:[],scene:null,sceneData:null,history:[],winner:null};
 }
 const alive=s=>s.players.filter(p=>p.alive);
 const getPlayer=(s,id)=>s.players.find(p=>p.id===id);
@@ -38,16 +40,21 @@ export function join(s,name,t=token(),now=Date.now()){
 }
 function phase(s,p,seconds,now){s.phase=p;s.phaseId++;s.deadline=seconds?now+seconds*1000:null;s.paused=null;s.updated=now}
 function cinematic(s,key,next,now,data=null){s.scene=key;s.sceneData=data;s.next=next;phase(s,"cinematic",SCENES[key].duration,now)}
-function roleDeck(n){const wolves=n>=7?2:1;return [...Array(wolves).fill("wolf"),"seer","doctor",...Array(n-wolves-2).fill("villager")]}
+function roleDeck(n,v){const wolves=n>=7?2:1,extras=v>=2?[...(n>=8?["witch"]:[]),...(n>=9?["minion"]:[])]:[];return [...Array(wolves).fill("wolf"),"seer","doctor",...extras,...Array(n-wolves-2-extras.length).fill("villager")]}
+function hasWitchWindow(s){return s.rulesVersion>=2&&s.players.length>=8}
+function witchSeconds(s){return Math.max(5,Math.floor(s.settings.night/3))}
+function clearNight(s){s.actions={};s.hunt=null;s.witchAction=null}
+export const wolfFaction=role=>role==="wolf"||role==="minion";
+
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=crypto.getRandomValues(new Uint32Array(1))[0]%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
 function start(s,now){if(s.players.length<5||s.players.length>10)fail("Need 5–10 players.");if(!s.players.every(p=>p.ready))fail("Wait until everyone is ready.");
-  const deck=shuffle(roleDeck(s.players.length));s.players.forEach((p,i)=>{p.role=deck[i];p.alive=true;p.visions=[]});s.round=1;s.winner=null;s.history=[];s.actions={};s.votes={};cinematic(s,"intro","roles",now)
+  const deck=shuffle(roleDeck(s.players.length,s.rulesVersion));s.players.forEach((p,i)=>{p.role=deck[i];p.alive=true;p.visions=[];p.potions=p.role==="witch"?{rescue:true,poison:true}:null});s.round=1;s.winner=null;s.history=[];clearNight(s);s.votes={};cinematic(s,"intro","roles",now)
 }
-function winner(s){const living=alive(s),w=living.filter(p=>p.role==="wolf").length;return w===0?"village":w>=living.length-w?"wolves":null}
+function winner(s){const living=alive(s),w=living.filter(p=>p.role==="wolf").length,faction=living.filter(p=>wolfFaction(p.role)).length;return w===0?"village":faction>=living.length-faction?"wolves":null}
 function conclude(s,now){const w=winner(s);if(!w)return false;s.winner=w;cinematic(s,w==="village"?"village_win":"wolves_win","finished",now);return true}
-function nightfall(s,now){s.actions={};s.votes={};s.runoff=[];cinematic(s,"nightfall","night",now)}
+function nightfall(s,now){clearNight(s);s.votes={};s.runoff=[];cinematic(s,"nightfall","night",now)}
 function enter(s,p,now){s.scene=null;s.sceneData=null;s.next=null;if(p==="roles")phase(s,p,s.settings.role,now);
- else if(p==="night"){s.actions={};phase(s,p,s.settings.night,now)}
+ else if(p==="night"){clearNight(s);phase(s,p,s.settings.night-(hasWitchWindow(s)?witchSeconds(s):0),now)}
  else if(p==="discussion"){if(!conclude(s,now))phase(s,p,s.settings.discussion,now)}
  else if(p==="vote"){s.votes={};phase(s,p,s.settings.vote,now)}
  else if(p==="runoff"){s.votes={};phase(s,p,s.settings.runoff,now)}
@@ -56,15 +63,25 @@ function enter(s,p,now){s.scene=null;s.sceneData=null;s.next=null;if(p==="roles"
  else fail("Invalid transition");
 }
 const tally=ids=>{const scores={};for(const id of ids)if(id)scores[id]=(scores[id]||0)+1;const sorted=Object.entries(scores).sort((a,b)=>b[1]-a[1]);return {scores,top:sorted.length?sorted.filter(x=>x[1]===sorted[0][1]).map(x=>x[0]):[]}}
-function resolveNight(s,now){
+function lockHunt(s){
   const living=alive(s),wolves=living.filter(p=>p.role==="wolf"),doctor=living.find(p=>p.role==="doctor"),seer=living.find(p=>p.role==="seer");
   const target=tally(wolves.map(p=>s.actions[p.id])).top;
   const victim=target.length===1?getPlayer(s,target[0]):null,protectedId=doctor?s.actions[doctor.id]:null;
   if(seer){const inspected=getPlayer(s,s.actions[seer.id]);if(inspected?.alive)seer.visions.push({round:s.round,name:inspected.name,wolf:inspected.role==="wolf"})}
-  const killed=victim&&victim.alive&&victim.id!==protectedId?victim:null;
-  if(killed)killed.alive=false;
-  const evt={round:s.round,type:"night",person:killed?{id:killed.id,name:killed.name,role:killed.role}:null};s.history.push(evt);
-  cinematic(s,killed?"dawn_attack":"dawn_safe","discussion",now,evt)
+  s.hunt={victim:victim?.alive?victim.id:null,protectedId:protectedId??null};
+}
+function resolveNight(s,now){
+  if(!s.hunt)lockHunt(s);
+  const victim=getPlayer(s,s.hunt.victim),witch=alive(s).find(p=>p.role==="witch"),choice=s.witchAction??{};
+  let wolfKill=victim?.alive&&victim.id!==s.hunt.protectedId?victim:null;
+  if(witch?.potions?.rescue&&choice.rescue&&victim?.alive){witch.potions.rescue=false;wolfKill=null}
+  let poison=null;
+  if(witch?.potions?.poison&&choice.poison){const target=getPlayer(s,choice.poison);if(target?.alive&&target.id!==witch.id){witch.potions.poison=false;poison=target}}
+  const victims=[...new Map([wolfKill,poison].filter(Boolean).map(p=>[p.id,p])).values()];
+  victims.forEach(p=>p.alive=false);
+  const people=victims.map(p=>({id:p.id,name:p.name,role:p.role})),evt={round:s.round,type:"night",person:people[0]??null,people};s.history.push(evt);
+  clearNight(s);
+  cinematic(s,people.length?"dawn_attack":"dawn_safe","discussion",now,evt)
 }
 function resolveVote(s,now){
   const {scores,top}=tally(Object.values(s.votes));
@@ -76,7 +93,7 @@ function resolveVote(s,now){
 }
 function forward(s,now){
   switch(s.phase){case "cinematic":enter(s,s.next,now);break;
-    case "roles":nightfall(s,now);break;case "night":resolveNight(s,now);break;
+    case "roles":nightfall(s,now);break;case "night":if(hasWitchWindow(s)){lockHunt(s);phase(s,"night_witch",witchSeconds(s),now)}else resolveNight(s,now);break;case "night_witch":resolveNight(s,now);break;
     case "discussion":enter(s,"vote",now);break;case "vote":case "runoff":resolveVote(s,now);break;
     default:fail("No phase to advance.");
   }
@@ -95,13 +112,20 @@ export function command(s,t,op,data={},now=Date.now()){
     else if(op==="extend"&&s.deadline){s.deadline+=30_000}
     else if(op==="remove"&&s.phase==="lobby"){s.players=s.players.filter(x=>x.id!==data.id)}
     else if(op==="settings"&&s.phase==="lobby"){s.settings=publicSettings(data)}
-    else if(op==="reset"&&s.phase==="finished"){s.players.forEach(p=>{p.role=null;p.alive=true;p.ready=false;p.visions=[]});s.round=0;s.history=[];s.winner=null;s.scene=null;s.sceneData=null;s.actions={};s.votes={};s.runoff=[];phase(s,"lobby",null,now)}
+    else if(op==="reset"&&s.phase==="finished"){s.players.forEach(p=>{p.role=null;p.alive=true;p.ready=false;p.visions=[];p.potions=null});s.round=0;s.history=[];s.winner=null;s.scene=null;s.sceneData=null;clearNight(s);s.votes={};s.runoff=[];phase(s,"lobby",null,now)}
     else fail("This host action isn't available.");
   }else{
     if(op==="ready"&&s.phase==="lobby"){p.ready=Boolean(data.ready)}
     else if(op==="night"&&s.phase==="night"&&p.alive&&s.paused===null){
-      const target=getPlayer(s,data.target);if(p.role==="villager"){s.actions[p.id]="rest"}
+      const target=getPlayer(s,data.target);if(["villager","minion","witch"].includes(p.role)){s.actions[p.id]="rest"}
       else{if(!target?.alive)fail("Choose a living player");if(p.role==="wolf"&&target.role==="wolf")fail("Wolves cannot hunt their own pack.");if(p.role==="seer"&&target.id===p.id)fail("Choose another player.");s.actions[p.id]=target.id}
+    }
+    else if(op==="witch"&&s.phase==="night_witch"&&p.alive&&p.role==="witch"&&s.paused===null){
+      if(typeof data.rescue!=="boolean")fail("Choose whether to rescue.");
+      const poison=data.poison??null;
+      if(data.rescue&&(!p.potions?.rescue||!s.hunt?.victim))fail("Rescue is not available.");
+      if(poison!==null&&(!p.potions?.poison||!getPlayer(s,poison)?.alive||poison===p.id))fail("Choose another living player for poison.");
+      s.witchAction={rescue:data.rescue,poison};
     }
     else if(op==="vote"&&["vote","runoff"].includes(s.phase)&&p.alive&&s.paused===null){const target=getPlayer(s,data.target);if(!target?.alive||target.id===p.id)fail("Choose another living player.");if(s.phase==="runoff"&&!s.runoff.includes(target.id))fail("Choose a runoff candidate.");s.votes[p.id]=target.id}
     else fail("This player action isn't available.");
@@ -113,11 +137,16 @@ export function command(s,t,op,data={},now=Date.now()){
 export function view(s,t){
   const host=t===s.hostToken,p=findToken(s,t);if(!host&&!p)fail("Unknown seat.");
   const players=s.players.map(x=>({id:x.id,name:x.name,alive:x.alive,ready:x.ready,...((s.phase==="finished"||(!x.alive&&x.role))?{role:x.role}:{})}));
-  const own=p?{id:p.id,name:p.name,role:p.role,alive:p.alive,ready:p.ready,visions:p.visions,action:s.actions[p.id]??null,vote:s.votes[p.id]??null,pack:p.role==="wolf"?s.players.filter(x=>x.role==="wolf").map(x=>x.id):[]}:null;
-  return {code:s.code,host,own,phase:s.phase,phaseId:s.phaseId,round:s.round,deadline:s.deadline,paused:s.paused,settings:s.settings,players,scene:s.scene,sceneData:s.sceneData,history:s.history,winner:s.winner,runoff:s.runoff,voted:Object.keys(s.votes).length};
+  const own=p?{id:p.id,name:p.name,role:p.role,alive:p.alive,ready:p.ready,visions:p.visions,action:s.actions[p.id]??null,vote:s.votes[p.id]??null,pack:wolfFaction(p.role)?s.players.filter(x=>x.role==="wolf").map(x=>x.id):[],...(p.role==="witch"?{potions:p.potions??{rescue:false,poison:false},...(s.phase==="night_witch"&&p.alive?{huntVictim:s.hunt?.victim??null,witchAction:s.witchAction??{rescue:false,poison:null}}:{})}:{})}:null;
+  return {code:s.code,rulesVersion:s.rulesVersion??1,host,own,phase:s.phase,phaseId:s.phaseId,round:s.round,deadline:s.deadline,paused:s.paused,settings:s.settings,players,scene:s.scene,sceneData:s.sceneData,history:s.history,winner:s.winner,runoff:s.runoff,voted:Object.keys(s.votes).length};
 }
 export function botAct(s,p,now=Date.now()){
   if(!p.alive)return;
   if(s.phase==="night"&&!s.actions[p.id]){let targets=alive(s).filter(x=>p.role==="wolf"?x.role!=="wolf":p.role==="seer"?x.id!==p.id:true);const choice=targets[Math.floor(Math.random()*targets.length)];command(s,p.token,"night",{target:choice?.id,phaseId:s.phaseId},now)}
-  else if(["vote","runoff"].includes(s.phase)&&!s.votes[p.id]){let targets=alive(s).filter(x=>x.id!==p.id&&(s.phase!=="runoff"||s.runoff.includes(x.id)));if(targets.length){const target=targets[Math.floor(Math.random()*targets.length)];command(s,p.token,"vote",{target:target.id,phaseId:s.phaseId},now)}}
+  else if(s.phase==="night_witch"&&p.role==="witch"&&!s.witchAction){
+    const targets=alive(s).filter(x=>x.id!==p.id&&x.id!==s.hunt?.victim);
+    const poison=p.potions?.poison&&targets.length&&Math.random()<.55?targets[Math.floor(Math.random()*targets.length)].id:null;
+    command(s,p.token,"witch",{rescue:!!(p.potions?.rescue&&s.hunt?.victim&&Math.random()<.75),poison,phaseId:s.phaseId},now)
+  }
+  else if(["vote","runoff"].includes(s.phase)&&!s.votes[p.id]){let targets=alive(s).filter(x=>x.id!==p.id&&(s.phase!=="runoff"||s.runoff.includes(x.id)));if(wolfFaction(p.role)&&targets.some(x=>x.role!=="wolf"))targets=targets.filter(x=>x.role!=="wolf");if(targets.length){const target=targets[Math.floor(Math.random()*targets.length)];command(s,p.token,"vote",{target:target.id,phaseId:s.phaseId},now)}}
 }

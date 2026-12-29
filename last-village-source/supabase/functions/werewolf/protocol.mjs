@@ -6,15 +6,15 @@ export async function handle(body,store){
   try{
     const now=Date.now(),op=body?.op;
     if(op==="create"){
-      for(let i=0;i<8;i++){const code=roomCode(),host=token(),s=newRoom(code,host,body.settings,now);
+      for(let i=0;i<8;i++){const code=roomCode(),host=token(),s=newRoom(code,host,body.settings,now,body.rulesVersion===2?2:1);
         if(await store.create(code,s))return {ok:true,session:{code,token:host},view:view(s,host)}}
       throw Error("Could not allocate a room. Retry.");
     }
     const code=String(body?.code??"").trim().toUpperCase();
     if(!/^[A-Z2-9]{6}$/.test(code))throw Error("Enter a valid six-character room code.");
-    for(let tryNo=0;tryNo<8;tryNo++){
+    for(let tryNo=0;tryNo<24;tryNo++){
       const record=await store.load(code);if(!record)throw Error("Room not found. Check the room code.");
-      const s=record.state;if(now-s.created>86400000)throw Error("This room has expired.");
+      const s=record.state;if(s.rulesVersion>=2&&body.rulesVersion!==2)throw Error("Please reload to the latest version of the game.");if(now-s.created>86400000)throw Error("This room has expired.");
       let session=null;const t=String(body.token??"");
       if(op==="join"){
         // An existing token should resume the same seat. A player cannot

@@ -14,7 +14,7 @@ const store={
  create:(code,state)=>serialize(async()=>{if(await get(code))return false;const r={state,version:0};await writeFile(path.join(dataDir,code+".json"),JSON.stringify(r));rooms.set(code,structuredClone(r));return true}),
  save:(code,version,state)=>serialize(async()=>{const r=await get(code);if(!r||r.version!==version)return false;const v={state,version:version+1};await writeFile(path.join(dataDir,code+".json"),JSON.stringify(v));rooms.set(code,structuredClone(v));return true})
 };
-const mime={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".mjs":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".mp4":"video/mp4",".svg":"image/svg+xml",".png":"image/png",".json":"application/json"};
+const mime={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".mjs":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".mp4":"video/mp4",".svg":"image/svg+xml",".png":"image/png",".webp":"image/webp",".jpg":"image/jpeg",".json":"application/json"};
 const server=http.createServer(async(req,res)=>{
   const url=new URL(req.url,"http://localhost");res.setHeader("X-Content-Type-Options","nosniff");res.setHeader("Referrer-Policy","no-referrer");
   if(url.pathname==="/api"&&req.method==="POST"){try{let b="";for await(const chunk of req){b+=chunk;if(b.length>8192)throw Error("Too large")}const result=await handle(JSON.parse(b),store);res.writeHead(200,{"content-type":"application/json","cache-control":"no-store"});res.end(JSON.stringify(result))}catch{res.writeHead(400);res.end('{"ok":false,"error":"Invalid request."}')};return}
