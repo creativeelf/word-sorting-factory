@@ -40,9 +40,9 @@ with sync_playwright() as p:
  choose(w1,prey);wait_status(w2,prey);choose(doctor,alternative)
  h.locator('[data-action=skip]').click();witch.locator(".witch-controls").wait_for()
  assert prey in witch.locator(".witch-controls").inner_text()
- assert w1.locator(".pack-votes").count()==0 and w2.locator(".pack-votes").count()==0
+ w1.locator(".pack-votes").wait_for(state="hidden");w2.locator(".pack-votes").wait_for(state="hidden")
  h.locator('[data-action=skip]').click()
- h.get_by_role("heading",name="The Morning Bell").wait_for()
+ h.locator(".horror-stage").wait_for();h.wait_for_function("!document.querySelector('.horror-tag').hidden || !document.querySelector('.horror-fallback').hidden",timeout=13000)
  seer.get_by_text("Your story has ended").wait_for()
  assert seer.locator(".role h2").inner_text()=="Seer"
  assert prey in h.locator(".stage").inner_text() and "Seer" not in h.locator(".stage").inner_text()

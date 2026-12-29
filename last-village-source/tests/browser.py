@@ -46,7 +46,7 @@ with sync_playwright() as p:
  witch.screenshot(path="/tmp/last-village-witch-phone.png",full_page=True)
  assert witch.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
  h.locator('[data-action=skip]').click();h.wait_for_timeout(1000)
- assert h.locator(".stage h2").inner_text() in ["The Morning Bell","A Quiet Dawn"]
+ assert h.locator(".stage").get_attribute("data-scene") in ["dawn_attack","dawn_attack_wolf","dawn_horror","dawn_safe"]
  print("10 independent phone sessions, secret role distribution, reconnect, night resolution verified")
  print("Browser errors",errors);assert not errors
  b.close()

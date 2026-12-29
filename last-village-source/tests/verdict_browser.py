@@ -42,7 +42,7 @@ with sync_playwright() as p:
  assert prey in witch.locator(".witch-controls").inner_text()
  w1.locator(".pack-votes").wait_for(state="hidden");w2.locator(".pack-votes").wait_for(state="hidden")
  h.locator('[data-action=skip]').click()
- h.get_by_role("heading",name="The Morning Bell").wait_for()
+ h.locator(".horror-stage").wait_for();h.wait_for_function("!document.querySelector('.horror-tag').hidden || !document.querySelector('.horror-fallback').hidden",timeout=13000)
  seer.get_by_text("Your story has ended").wait_for()
  assert seer.locator(".role h2").inner_text()=="Seer"
  assert prey in h.locator(".stage").inner_text() and "Seer" not in h.locator(".stage").inner_text()

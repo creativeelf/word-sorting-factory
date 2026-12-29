@@ -1,4 +1,4 @@
-import {newRoom,join,command,view,botAct,tick,ROLES,SCENES,token,wolfFaction} from "./engine.mjs?v=4";
+import {newRoom,join,command,view,botAct,tick,ROLES,SCENES,token,wolfFaction} from "./engine.mjs?v=5";
 const app=document.querySelector("#app"),toastEl=document.querySelector("#toast");
 const cfg=window.WEREWOLF_CONFIG||{}, endpoint=["localhost","127.0.0.1"].includes(location.hostname)?"/api":cfg.endpoint||"/api", online=!!cfg.endpoint||["localhost","127.0.0.1"].includes(location.hostname)||!location.hostname.endsWith("github.io");
 let screen="home",session=null,current=null,lab=null,autoBots=false,preview=null,loading=false,lastSignature="",pollBusy=false,pollTimer=null,toastTimer=null,actionSerial=0;
@@ -9,15 +9,26 @@ const names=["Rowan","Elara","Silas","Mira","Alden","Lyra","Bram","Iris","Finn",
 function notify(text){toastEl.textContent=text;toastEl.style.display="block";clearTimeout(toastTimer);toastTimer=setTimeout(()=>toastEl.style.display="none",3500)}
 function nav(extra=""){return `<header class="nav"><div class="brand"><span class="crest">☾</span><span>THE LAST VILLAGE</span></div>${extra||'<button class="ghost" data-action="home">Main menu</button>'}</header>`}
 function button(name,act,style="",attrs=""){return `<button class="${style}" data-action="${act}" ${attrs}>${esc(name)}</button>`}
-function avatar(p){return `<span class="avatar">${esc(p.name.slice(0,1).toUpperCase())}</span>`}
+// Public appearances are deterministic by join order, never by secret role or team.
+function avatar(p,v){const seat=Math.max(0,v?.players?.findIndex(q=>q.id===p.id)??0)%10+1;return `<span class="avatar" data-avatar-seat="${seat}"><span>${esc(p.name.slice(0,1).toUpperCase())}</span><img src="${path("ui/avatar-"+String(seat).padStart(2,"0")+".webp")}" alt="" aria-hidden="true" width="192" height="192" onerror="this.hidden=true"></span>`}
+function themeFor(v){return !v?"day":(["roles","night","night_witch"].includes(v.phase)||v.phase==="cinematic"&&["nightfall","wolves_win"].includes(v.scene)||v.phase==="finished"&&v.winner==="wolves")?"night":"day"}
+function hostPhase(v,inLab){const night=themeFor(v)==="night";return `<div class="host-phase ${inLab?"lab-host-phase":""}"><div class="host-phase-inner"><div class="phase-emblem"><span class="phase-emblem-icon" aria-hidden="true">${night?"☾":"☀"}</span><span>${night?"Lantern Watch":"Village Chronicle"}</span></div><div class="chapter-plaque"><div class="chapter-brand">THE LAST VILLAGE</div><h2>${v.round?(night?"NIGHT ":"DAY ")+v.round:"PROLOGUE"}</h2><div class="chapter-phase">${phaseLabels[v.phase]||v.phase}</div></div><div class="clock-plaque">${v.deadline||v.paused!==null?`<div class="clock-label"><span aria-hidden="true">⌛</span> REMAINING</div>${timer(v)}`:""}</div></div></div>`}
+
 function timer(v){return v.deadline||v.paused!==null?`<div class="clock" data-timer="${v.deadline||0}" data-paused="${v.paused??-1}">--:--</div>`:""}
 const phaseLabels={lobby:"Gather the village",roles:"Discover your fate",night:"The village sleeps",night_witch:"The village sleeps",discussion:"The council speaks",vote:"Cast your verdict",runoff:"A final verdict",finished:"The tale is told",cinematic:"The story unfolds"};
 function phaseInfo(v){return `<div class="phase-info"><div><div class="kicker">${v.round?"DAY "+v.round:"LOBBY"}</div><h3>${phaseLabels[v.phase]||v.phase}</h3></div>${timer(v)}</div>`}
-function roster(v){return `<div class="roster">${v.players.map(p=>`<div class="person ${p.alive?"":"dead"} ${v.phase==="lobby"&&p.ready?"ready":""}">${avatar(p)}<span class="name">${esc(p.name)}</span><span class="status">${!p.alive?"Eliminated":v.phase==="lobby"?(p.ready?"Ready":"Joining"):"Alive"}${v.phase==="finished"&&p.role?" · "+esc(ROLES[p.role]?.name):""}</span>${v.host&&v.phase==="lobby"?button("Remove","remove","ghost",`data-id="${p.id}"`):""}</div>`).join("")}</div>`}
+function roster(v){return `<div class="roster">${v.players.map(p=>`<div class="person ${p.alive?"":"dead"} ${v.phase==="lobby"&&p.ready?"ready":""}">${avatar(p,v)}<span class="name">${esc(p.name)}</span><span class="status">${!p.alive?"Eliminated":v.phase==="lobby"?(p.ready?"Ready":"Joining"):"Alive"}${v.phase==="finished"&&p.role?" · "+esc(ROLES[p.role]?.name):""}</span>${v.host&&v.phase==="lobby"?button("Remove","remove","ghost",`data-id="${p.id}"`):""}</div>`).join("")}</div>`}
 function roleCard(p,large=false){if(!p.role)return "";const r=ROLES[p.role];return `<section class="role ${p.role}${large?" role-reveal":""}"><div class="kicker">${esc(r.team)} allegiance</div><img class="role-art" src="${path("roles/"+p.role+".webp")}" alt="${esc(r.name)} portrait" width="640" height="640"><h2>${r.name}</h2><p>${r.desc}</p></section>`}
 function summary(e){if(!e)return "";const people=e.people?.length?e.people:e.person?[e.person]:[];if(people.length)return people.map(p=>esc(p.name)).join(" · ")+(e.type==="night"?" — eliminated":" — banished");return e.type==="night"?"All villagers survived":e.type==="tie"?"The vote is tied":"No one was banished"}
 function eventLog(v){return v.history?.length?`<div class="panel history"><div class="kicker">Village chronicle</div>${v.history.slice(-8).reverse().map(e=>`<div class="event">Day ${e.round} · ${e.type==="night"?"Dawn":e.type==="tie"?"Runoff":"Trial"} · ${summary(e)}</div>`).join("")}</div>`:""}
-function renderScene(key,data,round){const s=SCENES[key];return `<section class="stage" data-scene="${key}" style="background-image:url('${media(key)}');background-size:cover;background-position:center"><video data-cinematic="${key}" src="${path("media/"+(key==="intro"?"intro-painterly-loop.mp4":s.video+".mp4"))}" poster="${media(key)}" muted autoplay playsinline preload="auto"${key==="intro"?" loop":""}></video><div class="kicker">${round?"CHAPTER "+round:"PROLOGUE"} · THE LAST VILLAGE</div><h2>${s.title}</h2><p>${s.line}</p>${data?.person?`<h3>${summary(data)}</h3>`:""}${key==="intro"?"":`<div class="pill">Cinematic placeholder</div>`}</section>`}
+const integratedScenes=new Set(["intro","nightfall","dawn_safe","dawn_horror","dawn_attack_wolf"]);
+const loopScenes=new Set(["intro","nightfall","dawn_safe"]);
+function renderHorror(data,round){
+ const name=String(data?.person?.name??"").slice(0,24);
+ const size=Math.min(4.2,80/Math.max(1,Array.from(name).length));
+ return `<section class="stage horror-stage" data-scene="dawn_horror" data-personalized="${Boolean(name)}" style="background-image:url('${media("dawn_horror")}')"><video data-cinematic="dawn_horror" src="${path("media/dawn_horror.mp4")}" poster="${media("dawn_horror")}" muted autoplay playsinline preload="auto"></video>${name?`<div class="horror-tag" hidden style="--name-size:${size}cqw">${esc(name)}</div><div class="horror-fallback" hidden><div class="kicker">THE MORNING BELL</div><h2>${esc(name)} — eliminated</h2></div>`:""}</section>`;
+}
+function renderScene(key,data,round){if(key==="dawn_horror")return renderHorror(data,round);const s=SCENES[key];return `<section class="stage" data-scene="${key}" style="background-image:url('${media(key)}');background-size:cover;background-position:center"><video data-cinematic="${key}" src="${path("media/"+(key==="intro"?"intro-painterly-loop.mp4":s.video+".mp4"))}" poster="${media(key)}" muted autoplay playsinline preload="auto"${loopScenes.has(key)?" loop":""}></video><div class="kicker">${round?"CHAPTER "+round:"PROLOGUE"} · THE LAST VILLAGE</div><h2>${s.title}</h2><p>${s.line}</p>${data?.person?`<h3>${summary(data)}</h3>`:""}${integratedScenes.has(key)?"":`<div class="pill">Cinematic placeholder</div>`}</section>`}
 function ballotBoard(data){
  const rounds=data?.ballots||[];
  if(!rounds.length)return "";
@@ -28,18 +39,18 @@ function hostStage(v){
  const board=v.phase==="cinematic"&&["trial","trial_none"].includes(v.scene)?ballotBoard(v.sceneData):"";
  return board?`<div class="verdict-layout">${stage(v)}${board}</div>`:stage(v)
 }
-function stage(v){if(v.phase==="cinematic")return renderScene(v.scene,v.sceneData,v.round);const key=["night","night_witch","roles"].includes(v.phase)?"nightfall":v.phase==="finished"?(v.winner==="village"?"village_win":"wolves_win"):"dawn_safe";
+function stage(v){if(v.phase==="cinematic")return renderScene(v.scene,v.sceneData,v.round);const backdrop=v.phase==="finished"?media(v.winner==="village"?"village_win":"wolves_win"):v.phase==="discussion"?media("council"):path("ui/"+themeFor(v)+"-village.webp");
   const lines={roles:["Your fate is sealed","Check your phone. Do not reveal your secret role."],night:["The village sleeps","All players look at their phones and quietly complete the night phase."],night_witch:["The village sleeps","All players look at their phones and quietly complete the night phase."],discussion:["The council speaks","Discuss the night’s events. Who among you is the werewolf?"],vote:["Cast your verdict","Vote privately on your phone. The verdict is revealed once voting closes."],runoff:["A final verdict","The vote was tied. Choose from the remaining nominees on your phone."],finished:[v.winner==="village"?"The Village Wins":"The Wolves Win","The story has ended. Reveal your true allegiances."]};
   const [title,line]=lines[v.phase]||["The Last Village","Gather your villagers."];
-  return `<section class="stage" style="background-image:url('${media(key)}');background-size:cover;background-position:center"><div class="kicker">CHAPTER ${v.round}</div><h2>${title}</h2><p>${line}</p>${["vote","runoff"].includes(v.phase)?`<span class="pill">${v.voted} / ${v.players.filter(p=>p.alive).length} votes received</span>`:""}</section>`
+  return `<section class="stage ambient-stage" style="background-image:url('${backdrop}');background-size:cover;background-position:center">${["night","night_witch"].includes(v.phase)?`<video data-cinematic="night-ambient" src="${path("media/nightfall.mp4")}" poster="${media("nightfall")}" muted autoplay playsinline loop preload="auto"></video>`:v.phase==="discussion"?`<video data-cinematic="council-ambient" src="${path("media/council.mp4")}" poster="${media("council")}" muted autoplay playsinline loop preload="auto"></video>`:""}<div class="kicker">CHAPTER ${v.round}</div><h2>${title}</h2><p>${line}</p>${["vote","runoff"].includes(v.phase)?`<span class="pill">${v.voted} / ${v.players.filter(p=>p.alive).length} votes received</span>`:""}</section>`
 }
 function host(v,inLab=false){const count=v.players.length,ready=v.players.filter(x=>x.ready).length,joinURL=new URL(location.href);joinURL.search="";joinURL.hash="";joinURL.searchParams.set("join",v.code);
  if(v.phase==="lobby")return `<div class="lobby-layout"><section class="panel center"><div class="kicker">Gather your villagers</div><h2>Scan to join</h2><div class="room-code">${v.code}</div>${inLab?'<p>Simulation room • no network</p>':`<div class="qr" id="qr" data-url="${esc(joinURL.href)}"></div><p>Point your phone camera at the QR code</p>${button("Copy join link","copy","ghost",`data-url="${esc(joinURL.href)}"`)}`}</section><section class="panel"><div class="kicker">Before the moon rises</div><h2>${count} / 10 villagers</h2><p>${ready} ready. At least five players required.</p>${roster(v)}<div class="actions">${button("Begin the story","start","primary",count<5||!v.players.every(x=>x.ready)?"disabled":"")}</div></section></div>${inLab?"":`<div class="panel"><h3>Round timing</h3><div class="grid"><div><label>Night (seconds)</label><input data-setting="night" type="number" min="15" max="180" value="${v.settings.night}"></div><div><label>Discussion (seconds)</label><input data-setting="discussion" type="number" min="30" max="600" value="${v.settings.discussion}"></div><div><label>Voting (seconds)</label><input data-setting="vote" type="number" min="15" max="120" value="${v.settings.vote}"></div></div><p>${button("Save timing","settings","ghost")}</p></div>`}`;
- return `<div class="host-phase ${inLab?"lab-host-phase":""}">${phaseInfo(v)}</div>${hostStage(v)}<div class="actions" style="margin:14px 0">${v.phase!=="finished"?`${v.paused!==null?button("Resume","resume"):button("Pause","pause")}${button("+30 sec","extend","ghost",v.paused!==null?"disabled":"")}${button(v.phase==="cinematic"?"Skip cinematic":"Advance phase","skip","primary")}`:button("Play again","reset","primary")}</div>${roster(v)}${v.phase==="finished"?'<div class="panel center"><h3>All roles have been revealed.</h3><p>Start a new game with the same villagers.</p></div>':""}${eventLog(v)}`
+ return `<div class="host-play">${hostPhase(v,inLab)}${hostStage(v)}<div class="host-roster">${roster(v)}</div><div class="actions" style="margin:14px 0">${v.phase!=="finished"?`${v.paused!==null?button("Resume","resume"):button("Pause","pause")}${button("+30 sec","extend","ghost",v.paused!==null?"disabled":"")}${button(v.phase==="cinematic"?"Skip cinematic":"Advance phase","skip","primary")}`:button("Play again","reset","primary")}</div>${v.phase==="finished"?'<div class="panel center"><h3>All roles have been revealed.</h3><p>Start a new game with the same villagers.</p></div>':""}${eventLog(v)}</div>`
 }
 function choices(v,p,kind){const isNight=kind==="night";let list=v.players.filter(x=>x.alive&&(isNight?(p.role==="wolf"?!p.pack.includes(x.id):p.role==="seer"?x.id!==p.id:true):x.id!==p.id&&(v.phase!=="runoff"||v.runoff.includes(x.id))));
  const selected=isNight?p.action:p.vote;
- return `<div class="choices">${list.map(x=>`<button class="choice ${selected===x.id?"selected":""}" data-action="${kind}" data-target="${x.id}" data-player="${p.id}" ${v.paused!==null?"disabled":""}>${avatar(x)}<span>${esc(x.name)}${selected===x.id?" ✓":""}</span></button>`).join("")}${isNight&&p.role==="wolf"?`<button class="choice ${selected==="abstain"?"selected":""}" data-action="night" data-abstain="true" data-player="${p.id}" ${v.paused!==null?"disabled":""}><span>Abstain from hunt${selected==="abstain"?" ✓":""}</span></button>`:""}</div>${selected?'<p class="success">Choice received. You can change it until time expires.</p>':"<small>Tap a name to confirm your choice.</small>"}`
+ return `<div class="choices">${list.map(x=>`<button class="choice ${selected===x.id?"selected":""}" data-action="${kind}" data-target="${x.id}" data-player="${p.id}" ${v.paused!==null?"disabled":""}>${avatar(x,v)}<span>${esc(x.name)}${selected===x.id?" ✓":""}</span></button>`).join("")}${isNight&&p.role==="wolf"?`<button class="choice ${selected==="abstain"?"selected":""}" data-action="night" data-abstain="true" data-player="${p.id}" ${v.paused!==null?"disabled":""}><span>Abstain from hunt${selected==="abstain"?" ✓":""}</span></button>`:""}</div>${selected?'<p class="success">Choice received. You can change it until time expires.</p>':"<small>Tap a name to confirm your choice.</small>"}`
 }
 function packVotes(v,p){
  const votes=p.packVotes||[];
@@ -65,11 +76,11 @@ function player(v,inLab=false){const p=v.own;if(!p)return "";
  let input="";
  if(v.phase==="night"){
   if(["villager","minion","witch"].includes(p.role))input=`<section class="panel center"><h3>Rest until dawn</h3><p>Stay silent. The night will pass on its own.</p>${button(p.action?"✓ Resting":"Rest","night",p.action?"ghost":"primary",`data-player="${p.id}" ${p.action||v.paused!==null?"disabled":""}`)}</section>`;
-  else input=`<section class="panel"><h3>${p.role==="wolf"?"Choose your prey":p.role==="seer"?"Who do you investigate?":"Who do you protect?"}</h3>${p.role==="wolf"?packVotes(v,p):""}${choices(v,p,"night")}</section>`;
+  else input=`<section class="panel night-panel"><div class="kicker">Lantern watch</div><h3>${p.role==="wolf"?"Choose your prey":p.role==="seer"?"Who do you investigate?":"Who do you protect?"}</h3>${p.role==="wolf"?packVotes(v,p):""}${choices(v,p,"night")}</section>`;
  }else if(v.phase==="night_witch"){
   if(p.role==="witch")input=witchChoices(v,p);
   else input=`<section class="panel center"><h3>Rest until dawn</h3><p>Stay silent. The night will pass on its own.</p></section>`;
- }else if(["vote","runoff"].includes(v.phase)){input=`<section class="panel"><h3>${v.phase==="runoff"?"Break the tie":"Who should be banished?"}</h3>${choices(v,p,"vote")}</section>`}
+ }else if(["vote","runoff"].includes(v.phase)){input=`<section class="panel vote-panel"><div class="kicker">Village chronicle</div><h3>${v.phase==="runoff"?"Break the tie":"Who should be banished?"}</h3>${choices(v,p,"vote")}</section>`}
  else if(v.phase==="discussion")input=`<section class="panel center"><h3>Talk to your village</h3><p>Accuse, defend and deliberate in person. Voting begins when the timer ends.</p></section>`;
  else input=`<section class="panel center"><h3>${phaseLabels[v.phase]}</h3><p>${v.phase==="roles"?"Read your role and keep it secret.":"Look at the shared screen."}</p></section>`;
  const pack=wolfFaction(p.role)&&p.pack.some(id=>id!==p.id)?`<p class="note">${p.role==="minion"?"Known werewolves (keep secret)":"Your pack"}: ${v.players.filter(x=>p.pack.includes(x.id)&&x.id!==p.id).map(x=>esc(x.name)).join(", ")}</p>`:"";
@@ -83,15 +94,42 @@ function render(force=false){
  let content,signature=JSON.stringify([screen,current,lab,autoBots,preview,loading]);if(!force&&signature===lastSignature){updateTimers();return}lastSignature=signature;
  // Preserve playback across unrelated state updates within the same cinematic.
  const oldVideo=app.querySelector(".stage video"),oldKey=oldVideo?.dataset.cinematic;
+ document.body.dataset.theme=themeFor(screen==="lab"?lab:current);document.body.dataset.screen=screen;
  if(screen==="home")content=home();else if(screen.endsWith("-form"))content=form(screen);else if(screen==="lab")content=labView();else if(screen==="host"&&current)content=nav(`<span class="pill">ROOM ${esc(current.code)}</span>`)+`<main class="container">${host(current)}</main>`;else if(screen==="player"&&current)content=nav('<span class="pill">PRIVATE CONTROLLER</span>')+`<main class="phone">${player(current)}</main>`;else content=home();
  app.innerHTML=content;
- const newVideo=app.querySelector(".stage video");if(newVideo&&oldVideo&&newVideo.dataset.cinematic===oldKey&&oldVideo.currentTime<oldVideo.duration){newVideo.replaceWith(oldVideo)}
+ const newVideo=app.querySelector(".stage video");if(newVideo&&oldVideo&&newVideo.dataset.cinematic===oldKey&&(oldVideo.currentTime<oldVideo.duration||oldKey==="dawn_horror"||oldVideo.loop)){newVideo.replaceWith(oldVideo)}
  const qr=app.querySelector("#qr");if(qr){try{const q=window.qrcode(0,"M");q.addData(qr.dataset.url);q.make();qr.innerHTML=q.createSvgTag({cellSize:5,margin:3,scalable:true})}catch{qr.textContent="Use the room code above";}}
  // Settings inputs should not be re-rendered while the user is editing.
  updateTimers();
 }
-function updateTimers(){document.querySelectorAll("[data-timer]").forEach(el=>{const paused=+el.dataset.paused,ms=paused>=0?paused:Math.max(0,+el.dataset.timer-Date.now()),n=Math.ceil(ms/1000);el.textContent=(paused>=0?"Ⅱ ":"")+Math.floor(n/60)+":"+String(n%60).padStart(2,"0")})}
-async function request(body){const headers={"content-type":"application/json"};if(cfg.publishableKey){headers.apikey=cfg.publishableKey;headers.authorization="Bearer "+cfg.publishableKey}const r=await fetch(endpoint,{method:"POST",headers,body:JSON.stringify({...body,rulesVersion:2}),cache:"no-store"});return await r.json()}
+// Playback is only presentation. Server/solo phase clock still advances if
+// autoplay fails, the browser reconnects late, or a host skips the scene.
+function updateHorror(){
+ const stage=app.querySelector('.horror-stage[data-personalized="true"]');
+ if(!stage)return;
+ const video=stage.querySelector("video"),tag=stage.querySelector(".horror-tag"),fallback=stage.querySelector(".horror-fallback");
+ const clock=app.querySelector(".host-phase [data-timer]");
+ if(!video||!tag||!fallback||!clock)return;
+ if(!video.dataset.mounted)video.dataset.mounted=String(Date.now());
+ const paused=+clock.dataset.paused,remaining=paused>=0?paused:Math.max(0,+clock.dataset.timer-Date.now());
+ if(video.readyState>=1&&Number.isFinite(video.duration)){
+  const elapsed=Math.max(0,SCENES.dawn_horror.duration-remaining/1000);
+  if(elapsed>video.currentTime+1.5&&!video.ended)video.currentTime=Math.min(elapsed,video.duration-.05);
+ }
+ if(paused>=0){if(!video.paused)video.pause()}
+ else if(video.paused&&!video.ended&&!video.error&&!video.dataset.playBlocked&&!video.dataset.playPending){
+  video.dataset.playPending="1";video.play().catch(()=>{video.dataset.playBlocked="1"}).finally(()=>{delete video.dataset.playPending});
+ }
+ const visible=video.readyState>=2&&video.currentTime>=9.583;
+ tag.hidden=!visible;
+ if(visible&&tag.clientWidth&&tag.dataset.fitWidth!==String(tag.clientWidth)){
+  tag.style.fontSize="";tag.dataset.fitWidth=String(tag.clientWidth);
+  if(tag.scrollWidth>tag.clientWidth){const px=parseFloat(getComputedStyle(tag).fontSize);tag.style.fontSize=Math.max(7,px*(tag.clientWidth-5)/tag.scrollWidth)+"px"}
+ }
+ fallback.hidden=visible||!(video.error||video.dataset.playBlocked||Date.now()-Number(video.dataset.mounted)>1700&&video.readyState<2||remaining<1800&&video.currentTime<9.583);
+}
+function updateTimers(){document.querySelectorAll("[data-timer]").forEach(el=>{const paused=+el.dataset.paused,ms=paused>=0?paused:Math.max(0,+el.dataset.timer-Date.now()),n=Math.ceil(ms/1000);el.textContent=(paused>=0?"Ⅱ ":"")+Math.floor(n/60)+":"+String(n%60).padStart(2,"0")});updateHorror()}
+async function request(body){const headers={"content-type":"application/json"};if(cfg.publishableKey){headers.apikey=cfg.publishableKey;headers.authorization="Bearer "+cfg.publishableKey}const r=await fetch(endpoint,{method:"POST",headers,body:JSON.stringify({...body,rulesVersion:2,cinematicVersion:2}),cache:"no-store"});return await r.json()}
 function saveSession(s,kind){session=s;localStorage.setItem("last-village-"+kind,JSON.stringify(s));localStorage.setItem("last-village-active",kind)}
 function restore(kind){try{return JSON.parse(localStorage.getItem("last-village-"+kind)||"null")}catch{return null}}
 function stopPolling(){clearInterval(pollTimer);pollTimer=null}

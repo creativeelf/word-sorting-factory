@@ -12,6 +12,8 @@ export const SCENES = {
   intro:{title:"The Last Village",line:"An ancient curse awakens. Among you, the wolves walk unseen.",duration:10,video:"intro"},
   nightfall:{title:"Night Falls",line:"Bolts slide shut. Somewhere in the forest, a howl answers the moon.",duration:6,video:"nightfall"},
   dawn_attack:{title:"The Morning Bell",line:"The village wakes to terrible news.",duration:8,video:"dawn_attack"},
+  dawn_horror:{title:"The Morning Bell",line:"The village wakes to terrible news.",duration:14,video:"dawn_horror"},
+  dawn_attack_wolf:{title:"The Morning Bell",line:"The village wakes to terrible news.",duration:8,video:"dawn_attack_wolf"},
   dawn_safe:{title:"A Quiet Dawn",line:"By fortune or vigilance, every villager has survived the night.",duration:7,video:"dawn_safe"},
   trial:{title:"The Village Has Spoken",line:"The verdict has been delivered.",duration:10,video:"trial"},
   trial_none:{title:"An Unsettled Verdict",line:"The village could not agree. No one is banished today.",duration:6,video:"trial_none"},
@@ -24,8 +26,8 @@ export const token=()=>crypto.randomUUID().replaceAll("-","")+crypto.randomUUID(
 export function roomCode(){const a=crypto.getRandomValues(new Uint8Array(6));return Array.from(a,x=>alphabet[x%alphabet.length]).join("")}
 export function publicSettings(x={}){const n=(v,d,min,max)=>Math.max(min,Math.min(max,Number.isFinite(+v)?Math.trunc(+v):d));return {night:n(x.night,60,15,180),discussion:n(x.discussion,150,30,600),vote:n(x.vote,35,15,120),runoff:30,role:18,cinematic:true}}
 const fail=(message)=>{throw new Error(message)};
-export function newRoom(code,hostToken,settings={},now=Date.now(),rulesVersion=2){
-  return {code,hostToken,rulesVersion,created:now,updated:now,phase:"lobby",phaseId:1,round:0,deadline:null,paused:null,settings:publicSettings(settings),players:[],actions:{},votes:{},runoff:[],scene:null,sceneData:null,history:[],winner:null};
+export function newRoom(code,hostToken,settings={},now=Date.now(),rulesVersion=2,cinematicVersion=2){
+  return {code,hostToken,rulesVersion,cinematicVersion,created:now,updated:now,phase:"lobby",phaseId:1,round:0,deadline:null,paused:null,settings:publicSettings(settings),players:[],actions:{},votes:{},runoff:[],scene:null,sceneData:null,history:[],winner:null};
 }
 const alive=s=>s.players.filter(p=>p.alive);
 const getPlayer=(s,id)=>s.players.find(p=>p.id===id);
@@ -81,7 +83,11 @@ function resolveNight(s,now){
   victims.forEach(p=>p.alive=false);
   const people=victims.map(p=>({id:p.id,name:p.name})),evt={round:s.round,type:"night",person:people[0]??null,people};s.history.push(evt);
   clearNight(s);
-  cinematic(s,people.length?"dawn_attack":"dawn_safe","discussion",now,evt)
+  // Only a single, certain successful wolf attack gets the personalized horror
+  // montage. Mixed distinct deaths use the implied wolf aftermath; poison-only,
+  // overlapping causes or legacy/unknown versions stay on the neutral result.
+  const scene=!people.length?"dawn_safe":s.cinematicVersion>=2&&wolfKill&&!poison?"dawn_horror":s.cinematicVersion>=2&&wolfKill&&poison&&wolfKill.id!==poison.id?"dawn_attack_wolf":"dawn_attack";
+  cinematic(s,scene,"discussion",now,evt)
 }
 // Snapshot only the closed daytime ballot, before the banished seat becomes dead.
 function closeBallot(s){
