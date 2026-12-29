@@ -12,7 +12,7 @@ with sync_playwright() as p:
   page=c.new_page();page.on("pageerror",lambda x:errors.append(str(x)));page.goto(base+"?join="+code)
   page.locator("#name").fill(f"Woodland Villager {i+1:06d}");page.get_by_role("button",name="Enter village").click();page.get_by_role("button",name="I'm ready").click();clients.append(page)
  h.wait_for_function("document.querySelectorAll('.person').length===10 && document.querySelector('[data-action=start]').disabled===false")
- assert h.evaluate("document.body.dataset.theme")== "day"
+ assert h.evaluate("document.body.dataset.phaseTone")== "day"
  h.screenshot(path="/tmp/last-village-woodland-lobby.png",full_page=False)
  seats=h.locator(".roster .avatar").evaluate_all("(els)=>els.map(e=>[e.dataset.avatarSeat,e.querySelector('img')?.src])")
  assert len(seats)==10 and len(set(x[0] for x in seats))==10
@@ -29,7 +29,7 @@ with sync_playwright() as p:
  for i in range(3):
   h.locator('[data-action=skip]').click();h.wait_for_timeout(400)
  w1.locator(".pack-votes").wait_for();w2.locator(".pack-votes").wait_for()
- assert h.evaluate("document.body.dataset.theme")=="night" and w1.evaluate("document.body.dataset.theme")=="night"
+ assert h.evaluate("document.body.dataset.phaseTone")=="night" and w1.evaluate("document.body.dataset.phaseTone")=="night"
  assert h.locator(".chapter-plaque h2").inner_text()=="NIGHT 1"
  assert h.locator(".host-roster .avatar").evaluate_all("(els)=>els.map(e=>[e.dataset.avatarSeat,e.querySelector('img')?.src])")==seats
  assert h.locator(".role-art").count()==0
@@ -55,7 +55,7 @@ with sync_playwright() as p:
  w1.locator(".pack-votes").wait_for(state="hidden");w2.locator(".pack-votes").wait_for(state="hidden")
  h.locator('[data-action=skip]').click()
  h.locator(".horror-stage").wait_for()
- assert h.evaluate("document.body.dataset.theme")=="day"
+ assert h.evaluate("document.body.dataset.phaseTone")=="day"
  assert h.locator(".horror-tag").text_content()==prey and len(prey)==24
  assert h.locator(".horror-tag").is_hidden()
  h.wait_for_timeout(2200);h.reload();h.locator(".horror-stage").wait_for()
@@ -91,7 +91,7 @@ with sync_playwright() as p:
  assert h.locator(".host-phase .clock").is_visible() and h.locator(".host-roster .person").count()==10
  h.screenshot(path="/tmp/last-village-council-tv.png",full_page=False)
  h.locator('[data-action=skip]').click();w1.get_by_role("heading",name="Who should be banished?").wait_for()
- assert w1.evaluate("document.body.dataset.theme")=="day"
+ assert w1.evaluate("document.body.dataset.phaseTone")=="day"
  w1.screenshot(path="/tmp/last-village-woodland-day-phone.png",full_page=True)
  h.screenshot(path="/tmp/last-village-woodland-day-tv.png",full_page=False)
  wolf1name=names[wolves[0]]
