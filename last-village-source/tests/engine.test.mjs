@@ -86,3 +86,88 @@ test("v2 protocol CAS, reconnect and old client gate",async()=>{
  await a(h.session,"skip");assert.equal((await poll(h.session)).scene,"dawn_safe");
  assert.equal((await poll(witch.session)).own.potions.rescue,false);
 });
+
+function assertPublicRolesHidden(v){
+ assert.ok(v.players.every(p=>!("role" in p)),"public roster exposed a role");
+ // Even old persisted events with role fields must be projected safely.
+ for(const e of [v.sceneData,...v.history].filter(Boolean)){
+  if(e.person)assert.ok(!("role" in e.person),"public single elimination exposed role");
+  for(const p of e.people||[])assert.ok(!("role" in p),"public multi-elimination exposed role");
+ }
+}
+test("living true wolves see private current pack choices including change and abstain only during hunt",()=>{
+ const s=setup(10);night(s);
+ const [a,b]=s.players.filter(p=>p.role==="wolf"),minion=s.players.find(p=>p.role==="minion"),targets=s.players.filter(p=>p.role==="villager"),[x,y]=targets;
+ assert.deepEqual(view(s,a.token).own.packVotes,[{id:b.id,status:"pending",targetId:null}]);
+ assert.deepEqual(view(s,b.token).own.packVotes,[{id:a.id,status:"pending",targetId:null}]);
+ assert.ok(!("packVotes" in view(s,s.hostToken)));
+ for(const p of s.players.filter(p=>p.role!=="wolf"))assert.ok(!("packVotes" in view(s,p.token).own));
+ act(s,b,"night",{target:x.id});
+ assert.deepEqual(view(s,a.token).own.packVotes,[{id:b.id,status:"target",targetId:x.id}]);
+ act(s,b,"night",{target:y.id});assert.equal(view(s,a.token).own.packVotes[0].targetId,y.id);
+ act(s,b,"night",{abstain:true});assert.deepEqual(view(s,a.token).own.packVotes,[{id:b.id,status:"abstained",targetId:null}]);
+ assert.throws(()=>act(s,minion,"night",{abstain:true}),/Only a werewolf/);
+ act(s,a,"night",{target:x.id});host(s);
+ assert.equal(s.phase,"night_witch");assert.equal(s.hunt.victim,x.id);
+ for(const p of s.players)assert.ok(!("packVotes" in view(s,p.token).own));
+});
+test("pack abstention is not a hunt target and dead wolves see no live pack votes",()=>{
+ const s=setup(9);night(s);const [a,b]=s.players.filter(p=>p.role==="wolf");
+ const prey=s.players.find(p=>p.role==="villager");act(s,a,"night",{abstain:true});act(s,b,"night",{abstain:true});host(s);
+ assert.equal(s.hunt.victim,null);host(s);assert.equal(s.scene,"dawn_safe");
+ const s2=setup(10);night(s2);const [x,y]=s2.players.filter(p=>p.role==="wolf"),target=s2.players.find(p=>p.role==="villager");
+ y.alive=false;act(s2,x,"night",{target:target.id});
+ assert.deepEqual(view(s2,x.token).own.packVotes,[]);
+ assert.ok(!("packVotes" in view(s2,y.token).own));
+ assert.throws(()=>act(s2,y,"night",{target:target.id}),/isn't available/);
+ assert.ok(view(s2,y.token).own.pack.includes(x.id),"existing pack knowledge retained");
+});
+test("night attack and poison expose only names to all audiences; own role and private visions preserved",()=>{
+ const s=setup(10);night(s);
+ const [w1,w2]=s.players.filter(p=>p.role==="wolf"),witch=s.players.find(p=>p.role==="witch"),seer=s.players.find(p=>p.role==="seer"),prey=s.players.find(p=>p.role==="villager");
+ act(s,w1,"night",{target:prey.id});act(s,w2,"night",{target:prey.id});act(s,seer,"night",{target:w1.id});host(s);
+ act(s,witch,"witch",{rescue:false,poison:w1.id});host(s);
+ assert.equal(s.scene,"dawn_attack");assert.equal(s.sceneData.people.length,2);assert.ok(!prey.alive&&!w1.alive);
+ for(const t of [s.hostToken,...s.players.map(p=>p.token)]){
+  const v=view(s,t);assertPublicRolesHidden(v);assert.deepEqual(v.sceneData.people.map(p=>p.id),[prey.id,w1.id]);
+  assert.deepEqual(v.sceneData.people.map(p=>Object.keys(p).sort()),[["id","name"],["id","name"]]);
+ }
+ assert.equal(view(s,w1.token).own.role,"wolf");assert.equal(view(s,seer.token).own.visions[0].wolf,true);
+ // Existing rooms saved by old engine might contain role attributes even in history.
+ s.sceneData.people[0].role=prey.role;s.sceneData.person.role=prey.role;s.history.push({type:"vote",round:1,person:{id:witch.id,name:witch.name,role:witch.role},scores:{[witch.id]:5}});
+ for(const t of [s.hostToken,...s.players.map(p=>p.token)])assertPublicRolesHidden(view(s,t));
+ assert.equal(s.history.at(-1).person.role,"witch","projection must not mutate existing saved state");
+});
+test("banishment leaves role hidden during trial, victory cinematic and only reveals at final recap",()=>{
+ const s=setup(5);night(s);vote(s);
+ const wolf=s.players.find(p=>p.role==="wolf"),other=s.players.find(p=>p!==wolf);
+ for(const p of s.players)act(s,p,"vote",{target:p===wolf?other.id:wolf.id});
+ assert.equal(s.scene,"trial");assert.equal(s.sceneData.person.id,wolf.id);
+ for(const t of [s.hostToken,...s.players.map(p=>p.token)])assertPublicRolesHidden(view(s,t));
+ assert.equal(view(s,wolf.token).own.role,"wolf");
+ host(s);assert.equal(s.scene,"village_win");
+ for(const t of [s.hostToken,...s.players.map(p=>p.token)])assertPublicRolesHidden(view(s,t));
+ host(s);assert.equal(s.phase,"finished");
+ for(const t of [s.hostToken,...s.players.map(p=>p.token)]){
+  const v=view(s,t);assert.equal(v.players.find(p=>p.id===wolf.id).role,"wolf");
+  assert.ok(v.players.every(p=>p.role));
+  assert.ok(!("role" in v.history.find(e=>e.type==="vote").person));
+ }
+});
+test("protocol projection hides private pack votes and old role-bearing elimination events even on reconnect",async()=>{
+ const s=setup(10);night(s);s.created=Date.now();s.deadline=Date.now()+120000;
+ const [a,b]=s.players.filter(p=>p.role==="wolf"),minion=s.players.find(p=>p.role==="minion"),prey=s.players.find(p=>p.role==="villager");
+ let storage={state:structuredClone(s),version:0};
+ const store={load:async()=>structuredClone(storage),save:async(code,v,state)=>{if(storage.version!==v)return false;storage={state:structuredClone(state),version:v+1};return true}};
+ const request=(t,op="poll",extra={})=>handle({rulesVersion:2,code:s.code,token:t,op,...extra},store);
+ const action=await request(a.token,"action",{action:"night",data:{phaseId:s.phaseId,target:prey.id}});assert.ok(action.ok);
+ const check=(await request(b.token)).view;assert.deepEqual(check.own.packVotes,[{id:a.id,status:"target",targetId:prey.id}]);
+ const reconnect=(await request(b.token,"join",{name:"ignored"})).view;assert.deepEqual(reconnect.own.packVotes,check.own.packVotes);
+ assert.ok(!("packVotes" in (await request(minion.token)).view.own));
+ assert.equal((await request(s.hostToken)).view.own,null);
+ storage.state.players.find(p=>p.id===prey.id).alive=false;
+ storage.state.history.push({round:1,type:"night",person:{id:prey.id,name:prey.name,role:"villager"},people:[{id:prey.id,name:prey.name,role:"villager"}]});
+ for(const t of [s.hostToken,...s.players.map(p=>p.token)]){
+  const r=await request(t);assert.ok(r.ok);assertPublicRolesHidden(r.view);
+ }
+});

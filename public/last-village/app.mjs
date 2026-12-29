@@ -1,4 +1,4 @@
-import {newRoom,join,command,view,botAct,tick,ROLES,SCENES,token,wolfFaction} from "./engine.mjs?v=2";
+import {newRoom,join,command,view,botAct,tick,ROLES,SCENES,token,wolfFaction} from "./engine.mjs?v=3";
 const app=document.querySelector("#app"),toastEl=document.querySelector("#toast");
 const cfg=window.WEREWOLF_CONFIG||{}, endpoint=["localhost","127.0.0.1"].includes(location.hostname)?"/api":cfg.endpoint||"/api", online=!!cfg.endpoint||["localhost","127.0.0.1"].includes(location.hostname)||!location.hostname.endsWith("github.io");
 let screen="home",session=null,current=null,lab=null,autoBots=false,preview=null,loading=false,lastSignature="",pollBusy=false,pollTimer=null,toastTimer=null,actionSerial=0;
@@ -13,9 +13,9 @@ function avatar(p){return `<span class="avatar">${esc(p.name.slice(0,1).toUpperC
 function timer(v){return v.deadline||v.paused!==null?`<div class="clock" data-timer="${v.deadline||0}" data-paused="${v.paused??-1}">--:--</div>`:""}
 const phaseLabels={lobby:"Gather the village",roles:"Discover your fate",night:"The village sleeps",night_witch:"The village sleeps",discussion:"The council speaks",vote:"Cast your verdict",runoff:"A final verdict",finished:"The tale is told",cinematic:"The story unfolds"};
 function phaseInfo(v){return `<div class="phase-info"><div><div class="kicker">${v.round?"DAY "+v.round:"LOBBY"}</div><h3>${phaseLabels[v.phase]||v.phase}</h3></div>${timer(v)}</div>`}
-function roster(v){return `<div class="roster">${v.players.map(p=>`<div class="person ${p.alive?"":"dead"} ${v.phase==="lobby"&&p.ready?"ready":""}">${avatar(p)}<span class="name">${esc(p.name)}</span><span class="status">${!p.alive?"Banishment / slain":v.phase==="lobby"?(p.ready?"Ready":"Joining"):"Alive"}${p.role?" · "+esc(ROLES[p.role]?.name):""}</span>${v.host&&v.phase==="lobby"?button("Remove","remove","ghost",`data-id="${p.id}"`):""}</div>`).join("")}</div>`}
+function roster(v){return `<div class="roster">${v.players.map(p=>`<div class="person ${p.alive?"":"dead"} ${v.phase==="lobby"&&p.ready?"ready":""}">${avatar(p)}<span class="name">${esc(p.name)}</span><span class="status">${!p.alive?"Eliminated":v.phase==="lobby"?(p.ready?"Ready":"Joining"):"Alive"}${v.phase==="finished"&&p.role?" · "+esc(ROLES[p.role]?.name):""}</span>${v.host&&v.phase==="lobby"?button("Remove","remove","ghost",`data-id="${p.id}"`):""}</div>`).join("")}</div>`}
 function roleCard(p,large=false){if(!p.role)return "";const r=ROLES[p.role];return `<section class="role ${p.role}${large?" role-reveal":""}"><div class="kicker">${esc(r.team)} allegiance</div><img class="role-art" src="${path("roles/"+p.role+".webp")}" alt="${esc(r.name)} portrait" width="640" height="640"><h2>${r.name}</h2><p>${r.desc}</p></section>`}
-function summary(e){if(!e)return "";if(e.people?.length)return e.people.map(p=>`${esc(p.name)} — ${esc(ROLES[p.role]?.name||"")}`).join(" · ");if(e.person)return `${esc(e.person.name)} — ${esc(ROLES[e.person.role]?.name||"")}`;return e.type==="night"?"All villagers survived":e.type==="tie"?"The vote is tied":"No one was banished"}
+function summary(e){if(!e)return "";const people=e.people?.length?e.people:e.person?[e.person]:[];if(people.length)return people.map(p=>esc(p.name)).join(" · ")+(e.type==="night"?" — eliminated":" — banished");return e.type==="night"?"All villagers survived":e.type==="tie"?"The vote is tied":"No one was banished"}
 function eventLog(v){return v.history?.length?`<div class="panel history"><div class="kicker">Village chronicle</div>${v.history.slice(-8).reverse().map(e=>`<div class="event">Day ${e.round} · ${e.type==="night"?"Dawn":e.type==="tie"?"Runoff":"Trial"} · ${summary(e)}</div>`).join("")}</div>`:""}
 function renderScene(key,data,round){const s=SCENES[key];return `<section class="stage" data-scene="${key}" style="background-image:url('${media(key)}');background-size:cover;background-position:center"><video data-cinematic="${key}" src="${path("media/"+(key==="intro"?"intro-painterly-loop.mp4":s.video+".mp4"))}" poster="${media(key)}" muted autoplay playsinline preload="auto"${key==="intro"?" loop":""}></video><div class="kicker">${round?"CHAPTER "+round:"PROLOGUE"} · THE LAST VILLAGE</div><h2>${s.title}</h2><p>${s.line}</p>${data?.person?`<h3>${summary(data)}</h3>`:""}${key==="intro"?"":`<div class="pill">Cinematic placeholder</div>`}</section>`}
 function stage(v){if(v.phase==="cinematic")return renderScene(v.scene,v.sceneData,v.round);const key=["night","night_witch","roles"].includes(v.phase)?"nightfall":v.phase==="finished"?(v.winner==="village"?"village_win":"wolves_win"):"dawn_safe";
@@ -29,7 +29,16 @@ function host(v,inLab=false){const count=v.players.length,ready=v.players.filter
 }
 function choices(v,p,kind){const isNight=kind==="night";let list=v.players.filter(x=>x.alive&&(isNight?(p.role==="wolf"?!p.pack.includes(x.id):p.role==="seer"?x.id!==p.id:true):x.id!==p.id&&(v.phase!=="runoff"||v.runoff.includes(x.id))));
  const selected=isNight?p.action:p.vote;
- return `<div class="choices">${list.map(x=>`<button class="choice ${selected===x.id?"selected":""}" data-action="${kind}" data-target="${x.id}" data-player="${p.id}" ${v.paused!==null?"disabled":""}>${avatar(x)}<span>${esc(x.name)}${selected===x.id?" ✓":""}</span></button>`).join("")}</div>${selected?'<p class="success">Choice received. You can change it until time expires.</p>':"<small>Tap a name to confirm your choice.</small>"}`
+ return `<div class="choices">${list.map(x=>`<button class="choice ${selected===x.id?"selected":""}" data-action="${kind}" data-target="${x.id}" data-player="${p.id}" ${v.paused!==null?"disabled":""}>${avatar(x)}<span>${esc(x.name)}${selected===x.id?" ✓":""}</span></button>`).join("")}${isNight&&p.role==="wolf"?`<button class="choice ${selected==="abstain"?"selected":""}" data-action="night" data-abstain="true" data-player="${p.id}" ${v.paused!==null?"disabled":""}><span>Abstain from hunt${selected==="abstain"?" ✓":""}</span></button>`:""}</div>${selected?'<p class="success">Choice received. You can change it until time expires.</p>':"<small>Tap a name to confirm your choice.</small>"}`
+}
+function packVotes(v,p){
+ const votes=p.packVotes||[];
+ if(p.role!=="wolf"||!p.alive||v.phase!=="night"||!votes.length)return "";
+ return `<div class="pack-votes" aria-live="polite"><div class="kicker">Pack only · live choices</div><div class="pack-vote-list">${votes.map(x=>{
+ const mate=v.players.find(q=>q.id===x.id),target=v.players.find(q=>q.id===x.targetId);
+ const label=x.status==="abstained"?"Abstained":x.status==="target"&&target?target.name:"Not yet voted";
+ return `<div class="pack-vote-row" data-packmate="${esc(x.id)}"><span>${esc(mate?.name||"Packmate")}</span><strong class="pack-vote-status ${x.status==="target"?"cast":""}">${esc(label)}</strong></div>`
+ }).join("")}</div></div>`;
 }
 function witchChoices(v,p){
  const action=p.witchAction||{rescue:false,poison:null},potions=p.potions||{},victim=v.players.find(x=>x.id===p.huntVictim),disabled=v.paused!==null?"disabled":"";
@@ -46,7 +55,7 @@ function player(v,inLab=false){const p=v.own;if(!p)return "";
  let input="";
  if(v.phase==="night"){
   if(["villager","minion","witch"].includes(p.role))input=`<section class="panel center"><h3>Rest until dawn</h3><p>Stay silent. The night will pass on its own.</p>${button(p.action?"✓ Resting":"Rest","night",p.action?"ghost":"primary",`data-player="${p.id}" ${p.action||v.paused!==null?"disabled":""}`)}</section>`;
-  else input=`<section class="panel"><h3>${p.role==="wolf"?"Choose your prey":p.role==="seer"?"Who do you investigate?":"Who do you protect?"}</h3>${choices(v,p,"night")}</section>`;
+  else input=`<section class="panel"><h3>${p.role==="wolf"?"Choose your prey":p.role==="seer"?"Who do you investigate?":"Who do you protect?"}</h3>${p.role==="wolf"?packVotes(v,p):""}${choices(v,p,"night")}</section>`;
  }else if(v.phase==="night_witch"){
   if(p.role==="witch")input=witchChoices(v,p);
   else input=`<section class="panel center"><h3>Rest until dawn</h3><p>Stay silent. The night will pass on its own.</p></section>`;
@@ -102,7 +111,7 @@ async function dispatch(el){const action=el.dataset.action;
     if(!result.ok)throw Error(result.error);const kind=action==="create"?"host":"player";saveSession(result.session,kind);current=result.view;screen=kind;history.replaceState(null,"",location.pathname+(kind==="player"?"?join="+session.code:"?host="+session.code));startPolling();render(true);
    }catch(e){notify(e.message||"Could not connect.");el.disabled=false}finally{loading=false}return;
  }
- const data={target:el.dataset.target,id:el.dataset.id,ready:el.dataset.ready==="true",...(action==="witch"?{rescue:el.dataset.rescue==="true",poison:el.dataset.poison||null}:{})};
+ const data={target:el.dataset.target,id:el.dataset.id,ready:el.dataset.ready==="true",abstain:el.dataset.abstain==="true",...(action==="witch"?{rescue:el.dataset.rescue==="true",poison:el.dataset.poison||null}:{})};
  if(action==="settings"){document.querySelectorAll("[data-setting]").forEach(x=>data[x.dataset.setting]=+x.value)}
  if(screen==="lab"){try{const t=el.dataset.player?lab.players.find(p=>p.id===el.dataset.player)?.token:lab.hostToken;command(lab,t,action,{...data,phaseId:lab.phaseId});if(autoBots)fillBots();render(true)}catch(e){notify(e.message)}}
  else await liveAction(action,data);

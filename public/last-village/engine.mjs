@@ -65,7 +65,7 @@ function enter(s,p,now){s.scene=null;s.sceneData=null;s.next=null;if(p==="roles"
 const tally=ids=>{const scores={};for(const id of ids)if(id)scores[id]=(scores[id]||0)+1;const sorted=Object.entries(scores).sort((a,b)=>b[1]-a[1]);return {scores,top:sorted.length?sorted.filter(x=>x[1]===sorted[0][1]).map(x=>x[0]):[]}}
 function lockHunt(s){
   const living=alive(s),wolves=living.filter(p=>p.role==="wolf"),doctor=living.find(p=>p.role==="doctor"),seer=living.find(p=>p.role==="seer");
-  const target=tally(wolves.map(p=>s.actions[p.id])).top;
+  const target=tally(wolves.map(p=>s.actions[p.id]).filter(id=>id&&id!=="abstain")).top;
   const victim=target.length===1?getPlayer(s,target[0]):null,protectedId=doctor?s.actions[doctor.id]:null;
   if(seer){const inspected=getPlayer(s,s.actions[seer.id]);if(inspected?.alive)seer.visions.push({round:s.round,name:inspected.name,wolf:inspected.role==="wolf"})}
   s.hunt={victim:victim?.alive?victim.id:null,protectedId:protectedId??null};
@@ -79,7 +79,7 @@ function resolveNight(s,now){
   if(witch?.potions?.poison&&choice.poison){const target=getPlayer(s,choice.poison);if(target?.alive&&target.id!==witch.id){witch.potions.poison=false;poison=target}}
   const victims=[...new Map([wolfKill,poison].filter(Boolean).map(p=>[p.id,p])).values()];
   victims.forEach(p=>p.alive=false);
-  const people=victims.map(p=>({id:p.id,name:p.name,role:p.role})),evt={round:s.round,type:"night",person:people[0]??null,people};s.history.push(evt);
+  const people=victims.map(p=>({id:p.id,name:p.name})),evt={round:s.round,type:"night",person:people[0]??null,people};s.history.push(evt);
   clearNight(s);
   cinematic(s,people.length?"dawn_attack":"dawn_safe","discussion",now,evt)
 }
@@ -88,7 +88,7 @@ function resolveVote(s,now){
   if(top.length>1&&s.phase==="vote"){s.runoff=top;s.history.push({round:s.round,type:"tie",scores});enter(s,"runoff",now);return}
   const killed=top.length===1?getPlayer(s,top[0]):null;
   if(killed)killed.alive=false;
-  const evt={round:s.round,type:"vote",person:killed?{id:killed.id,name:killed.name,role:killed.role}:null,scores};s.history.push(evt);
+  const evt={round:s.round,type:"vote",person:killed?{id:killed.id,name:killed.name}:null,scores};s.history.push(evt);
   cinematic(s,killed?"trial":"trial_none","nextnight",now,evt)
 }
 function forward(s,now){
@@ -117,7 +117,9 @@ export function command(s,t,op,data={},now=Date.now()){
   }else{
     if(op==="ready"&&s.phase==="lobby"){p.ready=Boolean(data.ready)}
     else if(op==="night"&&s.phase==="night"&&p.alive&&s.paused===null){
-      const target=getPlayer(s,data.target);if(["villager","minion","witch"].includes(p.role)){s.actions[p.id]="rest"}
+      const target=getPlayer(s,data.target);
+      if(data.abstain===true){if(p.role!=="wolf")fail("Only a werewolf can abstain from the hunt.");s.actions[p.id]="abstain"}
+      else if(["villager","minion","witch"].includes(p.role)){s.actions[p.id]="rest"}
       else{if(!target?.alive)fail("Choose a living player");if(p.role==="wolf"&&target.role==="wolf")fail("Wolves cannot hunt their own pack.");if(p.role==="seer"&&target.id===p.id)fail("Choose another player.");s.actions[p.id]=target.id}
     }
     else if(op==="witch"&&s.phase==="night_witch"&&p.alive&&p.role==="witch"&&s.paused===null){
@@ -134,11 +136,28 @@ export function command(s,t,op,data={},now=Date.now()){
   // Fixed night phase length prevents the number of special-role actions leaking.
   if(["vote","runoff"].includes(s.phase)&&alive(s).every(x=>s.votes[x.id]))forward(s,now);
 }
+// Project every public elimination from its safe fields; persisted v1/v2 rooms
+// can contain historic role fields, so never return the raw event object.
+function publicEvent(e){
+  if(!e)return null;
+  const person=x=>x?{id:x.id,name:x.name}:null;
+  const out={round:e.round,type:e.type};
+  if("person" in e)out.person=person(e.person);
+  if(Array.isArray(e.people))out.people=e.people.map(person).filter(Boolean);
+  if(e.scores)out.scores={...e.scores};
+  return out;
+}
+function privatePackVotes(s,p){
+  return alive(s).filter(x=>x.role==="wolf"&&x.id!==p.id).map(x=>{
+    const cast=s.actions[x.id],target=getPlayer(s,cast);
+    return {id:x.id,status:cast==="abstain"?"abstained":target?.alive?"target":"pending",targetId:target?.alive?target.id:null};
+  });
+}
 export function view(s,t){
   const host=t===s.hostToken,p=findToken(s,t);if(!host&&!p)fail("Unknown seat.");
-  const players=s.players.map(x=>({id:x.id,name:x.name,alive:x.alive,ready:x.ready,...((s.phase==="finished"||(!x.alive&&x.role))?{role:x.role}:{})}));
-  const own=p?{id:p.id,name:p.name,role:p.role,alive:p.alive,ready:p.ready,visions:p.visions,action:s.actions[p.id]??null,vote:s.votes[p.id]??null,pack:wolfFaction(p.role)?s.players.filter(x=>x.role==="wolf").map(x=>x.id):[],...(p.role==="witch"?{potions:p.potions??{rescue:false,poison:false},...(s.phase==="night_witch"&&p.alive?{huntVictim:s.hunt?.victim??null,witchAction:s.witchAction??{rescue:false,poison:null}}:{})}:{})}:null;
-  return {code:s.code,rulesVersion:s.rulesVersion??1,host,own,phase:s.phase,phaseId:s.phaseId,round:s.round,deadline:s.deadline,paused:s.paused,settings:s.settings,players,scene:s.scene,sceneData:s.sceneData,history:s.history,winner:s.winner,runoff:s.runoff,voted:Object.keys(s.votes).length};
+  const players=s.players.map(x=>({id:x.id,name:x.name,alive:x.alive,ready:x.ready,...(s.phase==="finished"?{role:x.role}:{})}));
+  const own=p?{id:p.id,name:p.name,role:p.role,alive:p.alive,ready:p.ready,visions:p.visions,action:s.actions[p.id]??null,vote:s.votes[p.id]??null,pack:wolfFaction(p.role)?s.players.filter(x=>x.role==="wolf").map(x=>x.id):[],...(p.role==="wolf"&&p.alive&&s.phase==="night"?{packVotes:privatePackVotes(s,p)}:{}),...(p.role==="witch"?{potions:p.potions??{rescue:false,poison:false},...(s.phase==="night_witch"&&p.alive?{huntVictim:s.hunt?.victim??null,witchAction:s.witchAction??{rescue:false,poison:null}}:{})}:{})}:null;
+  return {code:s.code,rulesVersion:s.rulesVersion??1,host,own,phase:s.phase,phaseId:s.phaseId,round:s.round,deadline:s.deadline,paused:s.paused,settings:s.settings,players,scene:s.scene,sceneData:publicEvent(s.sceneData),history:s.history.map(publicEvent),winner:s.winner,runoff:s.runoff,voted:Object.keys(s.votes).length};
 }
 export function botAct(s,p,now=Date.now()){
   if(!p.alive)return;

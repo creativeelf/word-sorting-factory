@@ -1,0 +1,66 @@
+from playwright.sync_api import sync_playwright
+import os
+base="http://127.0.0.1:8173/"
+with sync_playwright() as p:
+ b=p.chromium.launch(executable_path="/tmp/chromium",headless=True,args=["--no-sandbox","--disable-gpu","--disable-dev-shm-usage"])
+ desktop=b.new_context(viewport={"width":1440,"height":900});h=desktop.new_page();errors=[];h.on("pageerror",lambda x:errors.append(str(x)))
+ h.goto(base);h.get_by_role("button",name="Host a game").click();h.get_by_role("button",name="Create room").click();h.locator("#qr svg").wait_for()
+ code=h.locator(".room-code").inner_text();print("Isolated room QR",code,flush=True)
+ clients=[]
+ for i in range(10):
+  c=b.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True,device_scale_factor=1)
+  page=c.new_page();page.on("pageerror",lambda x:errors.append(str(x)));page.goto(base+"?join="+code)
+  page.locator("#name").fill("Test Seat "+str(i+1));page.get_by_role("button",name="Enter village").click();page.get_by_role("button",name="I'm ready").click();clients.append(page)
+ h.wait_for_function("document.querySelectorAll('.person').length===10 && document.querySelector('[data-action=start]').disabled===false")
+ h.get_by_role("button",name="Begin the story").click();h.locator(".stage video").wait_for()
+ for pg in clients:pg.locator(".role h2").wait_for(timeout=10000)
+ roles=[pg.locator(".role h2").inner_text() for pg in clients];assert roles.count("Werewolf")==2 and "Minion" in roles
+ names=["Test Seat "+str(i+1) for i in range(10)]
+ w1,w2=[pg for pg,r in zip(clients,roles) if r=="Werewolf"]
+ wolves=[i for i,r in enumerate(roles) if r=="Werewolf"]
+ minion=clients[roles.index("Minion")];witch=clients[roles.index("Witch")];seer=clients[roles.index("Seer")];doctor=clients[roles.index("Healer")]
+ prey=names[roles.index("Seer")];alternative=names[roles.index("Healer")]
+ for i in range(3):
+  h.locator('[data-action=skip]').click();h.wait_for_timeout(400)
+ w1.locator(".pack-votes").wait_for();w2.locator(".pack-votes").wait_for()
+ assert w1.locator(".pack-vote-status").inner_text()=="Not yet voted"
+ def choose(pg,name,action="night"):
+  pg.locator(f'.choice[data-action={action}]').filter(has=pg.get_by_text(name,exact=True)).click()
+ def wait_status(pg,label):
+  pg.wait_for_function("(label)=>document.querySelector('.pack-vote-status')?.textContent===label",arg=label,timeout=10000)
+ choose(w2,prey);wait_status(w1,prey)
+ choose(w2,alternative);wait_status(w1,alternative)
+ w2.get_by_role("button",name="Abstain from hunt").click();wait_status(w1,"Abstained")
+ w1.reload();wait_status(w1,"Abstained")
+ assert minion.locator(".pack-votes").count()==0 and h.locator(".pack-votes").count()==0
+ for pg,r in zip(clients,roles):
+  if r!="Werewolf":assert pg.locator(".pack-votes").count()==0
+ assert w1.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+ w1.screenshot(path="/tmp/last-village-private-wolf-ballot.png",full_page=True)
+ choose(w1,prey);wait_status(w2,prey);choose(doctor,alternative)
+ h.locator('[data-action=skip]').click();witch.locator(".witch-controls").wait_for()
+ assert prey in witch.locator(".witch-controls").inner_text()
+ assert w1.locator(".pack-votes").count()==0 and w2.locator(".pack-votes").count()==0
+ h.locator('[data-action=skip]').click()
+ h.get_by_role("heading",name="The Morning Bell").wait_for()
+ seer.get_by_text("Your story has ended").wait_for()
+ assert seer.locator(".role h2").inner_text()=="Seer"
+ assert prey in h.locator(".stage").inner_text() and "Seer" not in h.locator(".stage").inner_text()
+ assert h.locator(".person.dead").count()==1 and "Seer" not in h.locator(".person.dead").inner_text()
+ assert "Seer" not in h.locator(".history").inner_text()
+ h.screenshot(path="/tmp/last-village-secret-dawn.png",full_page=True)
+ h.locator('[data-action=skip]').click();h.wait_for_timeout(400)
+ h.locator('[data-action=skip]').click();w1.get_by_role("heading",name="Who should be banished?").wait_for()
+ wolf1name=names[wolves[0]]
+ for pg,r,name in zip(clients,roles,names):
+  if r=="Seer":continue
+  choose(pg,alternative if name==wolf1name else wolf1name,"vote")
+ h.get_by_role("heading",name="The Village Has Spoken").wait_for(timeout=15000)
+ assert "Werewolf" not in h.locator(".stage").inner_text() and wolf1name in h.locator(".stage").inner_text()
+ assert "Werewolf" not in h.locator(".history").inner_text()
+ assert all("Werewolf" not in x for x in h.locator(".person.dead").all_inner_texts())
+ w1.get_by_text("Your story has ended").wait_for()
+ assert w1.locator(".role h2").inner_text()=="Werewolf" and w1.locator(".pack-votes").count()==0
+ assert not errors,errors
+ print("PASS: 10 mobile seats, current private teammate target changes + abstention/reconnect, no minion/host/dead leakage, night and trial role secrecy, own roles retained.",flush=True)
+ b.close()
