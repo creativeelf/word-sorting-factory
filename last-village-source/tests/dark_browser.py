@@ -113,11 +113,11 @@ with sync_playwright() as p:
  assert h.locator(".chapter-plaque h2").inner_text()=="DAY 1"
  vote_video=h.locator('video[data-cinematic="vote-ambient"]')
  vote_video.wait_for();h.wait_for_function("document.querySelector('video[data-cinematic=vote-ambient]').readyState>=2")
- assert vote_video.evaluate("v=>v.loop&&v.muted&&v.duration>=7.9&&v.duration<8.1")
- assert vote_video.evaluate("v=>v.getAttribute('poster').endsWith('/media/vote.jpg')")
+ assert vote_video.evaluate("v=>v.loop&&v.muted&&v.duration>=12.9&&v.duration<13.1")
+ assert vote_video.evaluate("v=>v.getAttribute('poster').endsWith('/media/vote-ballots.jpg')")
  assert h.locator(".host-phase .clock").is_visible() and h.locator(".host-roster .person").count()==10
  assert w1.locator('video[data-cinematic="vote-ambient"]').count()==0
- h.evaluate("""()=>{window.__voteVideo=document.querySelector('video[data-cinematic=vote-ambient]'); window.__voteVideo.currentTime=7.5}""")
+ h.evaluate("""()=>{window.__voteVideo=document.querySelector('video[data-cinematic=vote-ambient]'); window.__voteVideo.currentTime=12.5}""")
  h.wait_for_function("window.__voteVideo.currentTime<1.5 && !window.__voteVideo.paused",timeout=6000)
  print("Vote loop playback and wrap passed",flush=True)
  w1.screenshot(path="dark-qa/last-village-woodland-day-phone.png",full_page=True)
@@ -136,11 +136,11 @@ with sync_playwright() as p:
  assert h.locator(".host-phase .clock").is_visible()
  # Force media load failure while paused; static approved poster remains.
  h.locator('[data-action=pause]').click();h.get_by_role("button",name="Resume").wait_for()
- h.route("**/media/vote.mp4",lambda route:route.abort());h.reload()
+ h.route("**/media/vote-ballots.mp4",lambda route:route.abort());h.reload()
  h.locator('video[data-cinematic="vote-ambient"]').wait_for(state="hidden",timeout=8000)
- assert 'vote.jpg' in h.locator(".ambient-stage").evaluate("e=>getComputedStyle(e).backgroundImage")
+ assert 'vote-ballots.jpg' in h.locator(".ambient-stage").evaluate("e=>getComputedStyle(e).backgroundImage")
  assert h.locator(".host-phase .clock").is_visible() and h.locator(".host-roster .person").count()==10
- h.unroute("**/media/vote.mp4");h.reload();h.locator('video[data-cinematic="vote-ambient"]').wait_for();h.get_by_role("button",name="Resume").click()
+ h.unroute("**/media/vote-ballots.mp4");h.reload();h.locator('video[data-cinematic="vote-ambient"]').wait_for();h.get_by_role("button",name="Resume").click()
  print("Runoff continuity, static vote poster, clock and roster on failure passed",flush=True)
  for pg,name in alive:choose(pg,alternative if name==wolf1name else wolf1name,"vote")
  h.get_by_role("heading",name="The Village Has Spoken").wait_for(timeout=15000)
