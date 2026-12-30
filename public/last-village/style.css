@@ -181,3 +181,20 @@ body[data-theme] .horror-stage:after{display:none}
 body[data-theme] .ambient-stage video{object-position:50% 22%}
 
 body[data-theme="dark"] .ambient-stage video[hidden]{display:none!important}
+
+/* Public phase markers use only the server's deterministic round structure. */
+body[data-theme="dark"] .night-phase-info{flex-wrap:nowrap;gap:8px}
+.phone-phase-copy{min-width:0;overflow-wrap:anywhere}
+.night-phase-info>.clock{flex:0 0 auto;line-height:1}
+.phone-night-label{margin-top:5px;font-size:.74rem;text-transform:uppercase;color:#ffe3a7;letter-spacing:.06em;font-weight:800}
+.phone-night-title{font-family:Georgia,serif;font-size:.94rem;color:#fff1ce;font-weight:bold;line-height:1.2}
+.phone-night-detail{font-size:.74rem;line-height:1.3;color:#f4d5a3}
+/* Ring is decorative, applies only to neutral public avatars flagged eliminated,
+   not role portraits. Preserve existing portrait dimming, keep ring and name legible. */
+body[data-theme="dark"] .avatar.eliminated-avatar,
+body[data-theme="dark"] .person.dead .avatar.eliminated-avatar{overflow:visible;opacity:1;filter:none;border-color:#723633;box-shadow:0 0 0 2px #7b3a3b}
+body[data-theme="dark"] .avatar.eliminated-avatar>img,
+body[data-theme="dark"] .avatar.eliminated-avatar>span{opacity:.72;filter:saturate(.35)}
+body[data-theme="dark"] .avatar.eliminated-avatar::after{content:"";position:absolute;inset:-7px -6px -10px;z-index:2;pointer-events:none;background:url("ui/eliminated-ring.svg") center/100% 100% no-repeat}
+body[data-theme="dark"] .spectator-panel .eliminated-avatar{width:64px;height:64px;margin:0 auto 14px}
+@media(max-width:540px){.phone-night-label{font-size:.69rem}.phone-night-detail{font-size:.7rem}.phone-night-title{font-size:.9rem}.chapter-phase{overflow-wrap:anywhere}body[data-theme="dark"] .avatar.eliminated-avatar::after{inset:-5px -5px -8px}}
