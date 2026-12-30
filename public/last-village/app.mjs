@@ -1,16 +1,30 @@
 import {newRoom,join,command,view,botAct,tick,ROLES,SCENES,token,wolfFaction} from "./engine.mjs?v=12";
+import {createNarrator} from "./narration.mjs?v=1";
 const app=document.querySelector("#app"),toastEl=document.querySelector("#toast");
 const cfg=window.WEREWOLF_CONFIG||{}, endpoint=["localhost","127.0.0.1"].includes(location.hostname)?"/api":cfg.endpoint||"/api", online=!!cfg.endpoint||["localhost","127.0.0.1"].includes(location.hostname)||!location.hostname.endsWith("github.io");
 let screen="home",session=null,current=null,lab=null,autoBots=false,preview=null,loading=false,lastSignature="",pollBusy=false,pollTimer=null,toastTimer=null,actionSerial=0;
 const esc=(x)=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const path=(s)=>new URL(s,document.baseURI).href;
+let labNarrationRun=0,skipNarrationRestore=false;
+const getNarrationPreference=()=>{try{return localStorage.getItem("last-village-narration")!=="off"}catch{return true}};
+const narrator=createNarrator({initialEnabled:getNarrationPreference(),makeAudio:()=>{const a=document.createElement("audio");a.hidden=true;a.dataset.narration="host";document.body.appendChild(a);return a},mediaURL:file=>path("media/narration/"+file),onStatus:()=>paintNarrationControl()});
+function narrationControl(){const state=narrator.status(),label=state.blocked?"Enable narration":state.enabled?"Narration on":"Narration off";return button(label,"narration","ghost",`aria-pressed="${state.enabled&&!state.blocked}" aria-label="${label}"`)}
+function paintNarrationControl(){const el=app.querySelector('[data-action="narration"]');if(!el)return;const state=narrator.status(),label=state.blocked?"Enable narration":state.enabled?"Narration on":"Narration off";el.textContent=label;el.setAttribute("aria-label",label);el.setAttribute("aria-pressed",String(state.enabled&&!state.blocked))}
+function syncNarration(){
+ if(screen==="host"&&current)narrator.sync(current,"host:"+current.code,{skipCurrent:skipNarrationRestore});
+ else if(screen==="lab"&&lab)narrator.sync(view(lab,lab.hostToken),"lab:"+labNarrationRun,{skipCurrent:skipNarrationRestore});
+ else narrator.sync(null,null);
+ skipNarrationRestore=false;
+ paintNarrationControl()
+}
+
 const media=k=>path("media/"+(k==="intro"?"intro-painterly-loop.jpg":k+".jpg"));
 const isVerdictFilm=v=>v?.phase==="cinematic"&&["trial_film","trial_none_film"].includes(v.scene);
 const isVerdictResult=v=>v?.phase==="cinematic"&&["trial_result","trial_none_result"].includes(v.scene);
 function scenePoster(key){return SCENES[key]?.still?path("media/"+SCENES[key].still):key==="nightfall"?path("media/nightfall-transition.jpg"):key==="trial_none_film"?media("trial_none"):media(key)}
 const names=["Rowan","Elara","Silas","Mira","Alden","Lyra","Bram","Iris","Finn","Wren"];
 function notify(text){toastEl.textContent=text;toastEl.style.display="block";clearTimeout(toastTimer);toastTimer=setTimeout(()=>toastEl.style.display="none",3500)}
-function nav(extra=""){return `<header class="nav"><div class="brand"><span class="crest">☾</span><span>THE LAST VILLAGE</span></div>${extra||'<button class="ghost" data-action="home">Main menu</button>'}</header>`}
+function nav(extra=""){return `<header class="nav"><div class="brand"><span class="crest">☾</span><span>THE LAST VILLAGE</span></div>${["host","lab"].includes(screen)?`<div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap">${extra}${narrationControl()}</div>`:extra||'<button class="ghost" data-action="home">Main menu</button>'}</header>`}
 function button(name,act,style="",attrs=""){return `<button class="${style}" data-action="${act}" ${attrs}>${esc(name)}</button>`}
 // Public appearances are deterministic by join order, never by secret role or team.
 function avatar(p,v){const seat=Math.max(0,v?.players?.findIndex(q=>q.id===p.id)??0)%10+1;return `<span class="avatar${p.alive===false?" eliminated-avatar":""}" data-avatar-seat="${seat}"><span>${esc(p.name.slice(0,1).toUpperCase())}</span><img src="${path("ui/avatar-"+String(seat).padStart(2,"0")+".webp")}" alt="" aria-hidden="true" width="192" height="192" onerror="this.hidden=true"></span>`}
@@ -167,7 +181,7 @@ function updateVerdictFilm(){
   video.dataset.playPending="1";video.play().catch(()=>{video.dataset.playBlocked="1"}).finally(()=>{delete video.dataset.playPending});
  }
 }
-function updateTimers(){document.querySelectorAll("[data-timer]").forEach(el=>{const paused=+el.dataset.paused,ms=paused>=0?paused:Math.max(0,+el.dataset.timer-Date.now()),n=Math.ceil(ms/1000);el.textContent=(paused>=0?"Ⅱ ":"")+Math.floor(n/60)+":"+String(n%60).padStart(2,"0")});updateHorror();updateVerdictFilm()}
+function updateTimers(){document.querySelectorAll("[data-timer]").forEach(el=>{const paused=+el.dataset.paused,ms=paused>=0?paused:Math.max(0,+el.dataset.timer-Date.now()),n=Math.ceil(ms/1000);el.textContent=(paused>=0?"Ⅱ ":"")+Math.floor(n/60)+":"+String(n%60).padStart(2,"0")});updateHorror();updateVerdictFilm();syncNarration()}
 async function request(body){const headers={"content-type":"application/json"};if(cfg.publishableKey){headers.apikey=cfg.publishableKey;headers.authorization="Bearer "+cfg.publishableKey}const r=await fetch(endpoint,{method:"POST",headers,body:JSON.stringify({...body,rulesVersion:2,cinematicVersion:2,verdictVersion:2}),cache:"no-store"});return await r.json()}
 function saveSession(s,kind){session=s;localStorage.setItem("last-village-"+kind,JSON.stringify(s));localStorage.setItem("last-village-active",kind)}
 function restore(kind){try{return JSON.parse(localStorage.getItem("last-village-"+kind)||"null")}catch{return null}}
@@ -176,9 +190,10 @@ function startPolling(){stopPolling();pollTimer=setInterval(poll,1600)}
 async function poll(){if(pollBusy||loading||!session||!["host","player"].includes(screen))return;pollBusy=true;const serial=actionSerial;try{const result=await request({op:"poll",...session});if(result.ok){if(serial===actionSerial&&(!current||result.view.phaseId>=current.phaseId)){current=result.view;render()}}else{notify(result.error);if(/expired|unknown seat|not found/i.test(result.error)){stopPolling();screen="home";session=null;render(true)}}}catch{notify("Connecting… check your internet connection.")}finally{pollBusy=false}}
 async function liveAction(op,data){if(!session||loading)return;loading=true;actionSerial++;
  try{const r=await request({op:"action",...session,action:op,data:{...data,phaseId:current.phaseId}});if(r.view)current=r.view;if(!r.ok)notify(r.error);render(true)}catch{notify("Connection lost. Try again.")}finally{loading=false}}
-function newLab(n=8){lab=newRoom("DEMO23",token(),{night:60,discussion:150,vote:35},Date.now(),2,2,2);for(let i=0;i<n;i++){const p=join(lab,names[i]);p.ready=true}preview=null;screen="lab";autoBots=false;render(true)}
+function newLab(n=8){labNarrationRun++;lab=newRoom("DEMO23",token(),{night:60,discussion:150,vote:35},Date.now(),2,2,2);for(let i=0;i<n;i++){const p=join(lab,names[i]);p.ready=true}preview=null;screen="lab";autoBots=false;render(true)}
 function fillBots(){if(!lab)return;const phase=lab.phase,phaseId=lab.phaseId;for(const p of lab.players){if(lab.phaseId!==phaseId)break;try{botAct(lab,p)}catch{}}}
 async function dispatch(el){const action=el.dataset.action;
+ if(action==="narration"){const enabled=narrator.toggle();try{localStorage.setItem("last-village-narration",enabled?"on":"off")}catch{}paintNarrationControl();return}
  if(action==="home"){screen="home";stopPolling();current=null;session=null;lab=null;preview=null;history.replaceState(null,"",location.pathname);render(true);return}
  if(action==="host-form"||action==="join-form"){screen=action;render(true);return}
  if(action==="lab"){stopPolling();newLab();return}
@@ -206,4 +221,4 @@ async function dispatch(el){const action=el.dataset.action;
 app.addEventListener("click",e=>{const el=e.target.closest("[data-action]");if(el&&!el.disabled)dispatch(el)});
 app.addEventListener("keydown",e=>{if(e.key==="Enter"&&screen==="join-form"&&e.target.tagName==="INPUT"){e.preventDefault();const b=app.querySelector('[data-action="join"]');if(b)dispatch(b)}});
 setInterval(()=>{updateTimers();if(screen==="lab"&&lab){try{if(tick(lab)){if(autoBots)fillBots();render(true)}}catch(e){notify(e.message)}}},250);
-(async()=>{const q=new URLSearchParams(location.search),joinCode=q.get("join"),hostCode=q.get("host");if(joinCode||hostCode){const kind=joinCode?"player":"host",old=restore(kind);if(old?.code===(joinCode||hostCode)){try{const r=await request({op:"poll",...old});if(r.ok){session=old;current=r.view;screen=kind;startPolling();render(true);return}}catch{}}screen=joinCode?"join-form":"host-form"}render(true)})();
+(async()=>{const q=new URLSearchParams(location.search),joinCode=q.get("join"),hostCode=q.get("host");if(joinCode||hostCode){const kind=joinCode?"player":"host",old=restore(kind);if(old?.code===(joinCode||hostCode)){try{const r=await request({op:"poll",...old});if(r.ok){session=old;current=r.view;screen=kind;skipNarrationRestore=kind==="host";startPolling();render(true);return}}catch{}}screen=joinCode?"join-form":"host-form"}render(true)})();

@@ -1,0 +1,457 @@
+{
+  "title": "Last Village narrator voice lines",
+  "count": 16,
+  "processing": "Fixed per-file gain only; no compression, no speech alteration, no trimming, no time stretching. Encoded MP3 192 kbps. Target -22 LUFS; -2.5 dBTP pre-encoding ceiling; post-encoding <= -1.5 dBTP. Original performance dynamics retained. Original sources untouched.",
+  "duration_method": "Decoded mono 24kHz samples; MP3 encoding delay/padding can differ by <0.1s. phase timers should allow full clip + a small buffer.",
+  "phase_mapping": "Mapped from explicit source filenames; local transcription unavailable.",
+  "entries": [
+    {
+      "phase": "lobby",
+      "file": "1_travelers.mp3",
+      "duration_seconds": 5.825,
+      "encoding_bitrate": 192000,
+      "bytes": 139851,
+      "sha256": "9c011f121b8f493de43c284e77bec8b1aa5ab2edbda5b499210f7db1b8338d4b",
+      "transcript_verified": false,
+      "loudness_measurement": "FFmpeg EBU R128 (integrated LUFS + dBTP)",
+      "original_sha256": "fe72a42f2f04f207f154deccf2fa0e9ddf75963be609f53c3586c1329a675f44",
+      "original_decoded": {
+        "duration_seconds": 5.799,
+        "integrated_lufs": -20.63,
+        "true_peak_dbtp": -2.02,
+        "loudness_range_lu": 5.2,
+        "leading_quiet_seconds": 0.08,
+        "trailing_quiet_seconds": 0.26
+      },
+      "normalized_decoded": {
+        "duration_seconds": 5.825,
+        "integrated_lufs": -22.36,
+        "true_peak_dbtp": -3.68,
+        "loudness_range_lu": 5.0,
+        "leading_quiet_seconds": 0.1,
+        "trailing_quiet_seconds": 0.26
+      },
+      "gain_db": -1.37
+    },
+    {
+      "phase": "intro",
+      "file": "02_intro.mp3",
+      "duration_seconds": 7.654,
+      "encoding_bitrate": 192000,
+      "bytes": 183737,
+      "sha256": "5464ce06e9cb54e38c74a57a9b145b4b02c070025ec0bca904bf3368ec0e99f3",
+      "transcript_verified": false,
+      "loudness_measurement": "FFmpeg EBU R128 (integrated LUFS + dBTP)",
+      "original_sha256": "f080bc9c125f71f25caf9b72d41af8713e55cb41ef01af0f58e29a3b7f0e7058",
+      "original_decoded": {
+        "duration_seconds": 7.628,
+        "integrated_lufs": -24.27,
+        "true_peak_dbtp": -3.74,
+        "loudness_range_lu": 2.9,
+        "leading_quiet_seconds": 0.08,
+        "trailing_quiet_seconds": 0.21
+      },
+      "normalized_decoded": {
+        "duration_seconds": 7.654,
+        "integrated_lufs": -23.28,
+        "true_peak_dbtp": -2.77,
+        "loudness_range_lu": 2.9,
+        "leading_quiet_seconds": 0.1,
+        "trailing_quiet_seconds": 0.2
+      },
+      "gain_db": 1.24
+    },
+    {
+      "phase": "role_reveal",
+      "file": "03_fate.mp3",
+      "duration_seconds": 6.557,
+      "encoding_bitrate": 192000,
+      "bytes": 157405,
+      "sha256": "8930bafcea008c466c23e9d796165ba5b46eb13ff5bb9482a3942fa9fb311141",
+      "transcript_verified": false,
+      "loudness_measurement": "FFmpeg EBU R128 (integrated LUFS + dBTP)",
+      "original_sha256": "91b0897a313a82106ad1e076f11eb02ac487b091724b117aee8df1e45d6002f7",
+      "original_decoded": {
+        "duration_seconds": 6.531,
+        "integrated_lufs": -23.48,
+        "true_peak_dbtp": -3.95,
+        "loudness_range_lu": 5.3,
+        "leading_quiet_seconds": 0.07,
+        "trailing_quiet_seconds": 0.24
+      },
+      "normalized_decoded": {
+        "duration_seconds": 6.557,
+        "integrated_lufs": -22.39,
+        "true_peak_dbtp": -2.76,
+        "loudness_range_lu": 5.4,
+        "leading_quiet_seconds": 0.09,
+        "trailing_quiet_seconds": 0.25
+      },
+      "gain_db": 1.45
+    },
+    {
+      "phase": "nightfall",
+      "file": "04_nightfall.mp3",
+      "duration_seconds": 6.139,
+      "encoding_bitrate": 192000,
+      "bytes": 147374,
+      "sha256": "a51a256762ed22a5cc33883a809d28eaca7dc4c762ad00923c9414e5b2da01a6",
+      "transcript_verified": false,
+      "loudness_measurement": "FFmpeg EBU R128 (integrated LUFS + dBTP)",
+      "original_sha256": "48187225633c0d4a96a8e721d2258d2b5d8704899a53939b4bf999b92a87b7ab",
+      "original_decoded": {
+        "duration_seconds": 6.113,
+        "integrated_lufs": -24.86,
+        "true_peak_dbtp": -7.91,
+        "loudness_range_lu": 2.4,
+        "leading_quiet_seconds": 0.08,
+        "trailing_quiet_seconds": 0.2
+      },
+      "normalized_decoded": {
+        "duration_seconds": 6.139,
+        "integrated_lufs": -22.24,
+        "true_peak_dbtp": -5.32,
+        "loudness_range_lu": 2.4,
+        "leading_quiet_seconds": 0.1,
+        "trailing_quiet_seconds": 0.2
+      },
+      "gain_db": 2.86
+    },
+    {
+      "phase": "night_actions_1",
+      "file": "05_nightaction.mp3",
+      "duration_seconds": 6.452,
+      "encoding_bitrate": 192000,
+      "bytes": 154897,
+      "sha256": "2e9ea0922dc0fb5d00a028bb4918a83b5054564ab842262f8e9e89ad9e7e7cf9",
+      "transcript_verified": false,
+      "loudness_measurement": "FFmpeg EBU R128 (integrated LUFS + dBTP)",
+      "original_sha256": "40d105f90943359b6f738884d5ecb57c5b605df7e9eb5e04c7a45f1b9e877abc",
+      "original_decoded": {
+        "duration_seconds": 6.426,
+        "integrated_lufs": -27.31,
+        "true_peak_dbtp": -7.45,
+        "loudness_range_lu": 2.0,
+        "leading_quiet_seconds": 0.19,
+        "trailing_quiet_seconds": 0.22
+      },
+      "normalized_decoded": {
+        "duration_seconds": 6.452,
+        "integrated_lufs": -22.45,
+        "true_peak_dbtp": -2.76,
+        "loudness_range_lu": 1.9,
+        "leading_quiet_seconds": 0.21,
+        "trailing_quiet_seconds": 0.18
+      },
+      "gain_db": 4.95
+    },
+    {
+      "phase": "night_actions_2",
+      "file": "06_nightCont.mp3",
+      "duration_seconds": 5.355,
+      "encoding_bitrate": 192000,
+      "bytes": 128566,
+      "sha256": "64832897237a01b4f5d1a18b7de52d78da73b66d22f1b8cdc2df72dded8effff",
+      "transcript_verified": false,
+      "loudness_measurement": "FFmpeg EBU R128 (integrated LUFS + dBTP)",
+      "original_sha256": "a0c5d3b103551c3f700b4a6ecf47e8fd2200c6584bd566bb66c1ee64b968e391",
+      "original_decoded": {
+        "duration_seconds": 5.329,
+        "integrated_lufs": -26.33,
+        "true_peak_dbtp": -8.95,
+        "loudness_range_lu": 0.8,
+        "leading_quiet_seconds": 0.08,
+        "trailing_quiet_seconds": 0.15
+      },
+      "normalized_decoded": {
+        "duration_seconds": 5.355,
+        "integrated_lufs": -22.21,
+        "true_peak_dbtp": -4.93,
+        "loudness_range_lu": 0.9,
+        "leading_quiet_seconds": 0.09,
+        "trailing_quiet_seconds": 0.14
+      },
+      "gain_db": 4.33
+    },
+    {
+      "phase": "dawn_attack",
+      "file": "07_terriblenews.mp3",
+      "duration_seconds": 6.635,
+      "encoding_bitrate": 192000,
+      "bytes": 159286,
+      "sha256": "8f27a313665116febb1e91b9e80b055653098a45d1916a892b8e4dd680400a69",
+      "transcript_verified": false,
+      "loudness_measurement": "FFmpeg EBU R128 (integrated LUFS + dBTP)",
+      "original_sha256": "6bb5d9f76e05a2391974efa0377f4a3edae5c96dce08f4b9daee1e4ae900b474",
+      "original_decoded": {
+        "duration_seconds": 6.609,
+        "integrated_lufs": -25.69,
+        "true_peak_dbtp": -7.48,
+        "loudness_range_lu": 3.5,
+        "leading_quiet_seconds": 0.35,
+        "trailing_quiet_seconds": 0.26
+      },
+      "normalized_decoded": {
+        "duration_seconds": 6.635,
+        "integrated_lufs": -22.32,
+        "true_peak_dbtp": -4.05,
+        "loudness_range_lu": 3.5,
+        "leading_quiet_seconds": 0.37,
+        "trailing_quiet_seconds": 0.25
+      },
+      "gain_db": 3.69
+    },
+    {
+      "phase": "dawn_safe",
+      "file": "08_survive.mp3",
+      "duration_seconds": 4.389,
+      "encoding_bitrate": 192000,
+      "bytes": 105369,
+      "sha256": "87a8c4174b85374f9f8a8ac9d5ba94c1c93ef94cf4ede95dc7e6ed3b0e789d09",
+      "transcript_verified": false,
+      "loudness_measurement": "FFmpeg EBU R128 (integrated LUFS + dBTP)",
+      "original_sha256": "75afa1eb6c8a5017ed24efab14c3f7c1a475d5de6b320d8f23f65c4e8b92ecb3",
+      "original_decoded": {
+        "duration_seconds": 4.362,
+        "integrated_lufs": -17.08,
+        "true_peak_dbtp": -1.07,
+        "loudness_range_lu": 1.3,
+        "leading_quiet_seconds": 0.05,
+        "trailing_quiet_seconds": 0.18
+      },
+      "normalized_decoded": {
+        "duration_seconds": 4.389,
+        "integrated_lufs": -22.32,
+        "true_peak_dbtp": -6.26,
+        "loudness_range_lu": 1.4,
+        "leading_quiet_seconds": 0.09,
+        "trailing_quiet_seconds": 0.2
+      },
+      "gain_db": -4.92
+    },
+    {
+      "phase": "council",
+      "file": "09_council.mp3",
+      "duration_seconds": 5.59,
+      "encoding_bitrate": 192000,
+      "bytes": 134208,
+      "sha256": "1ae93e61e921b70e334b374f288bb9d7753dfbadbc344b6623dfc498cef5db55",
+      "transcript_verified": false,
+      "loudness_measurement": "FFmpeg EBU R128 (integrated LUFS + dBTP)",
+      "original_sha256": "62f8061e4325dce097a83a9358e4f74418df48ccbaac74037e333b24a07d76fc",
+      "original_decoded": {
+        "duration_seconds": 5.564,
+        "integrated_lufs": -20.85,
+        "true_peak_dbtp": -1.39,
+        "loudness_range_lu": 4.7,
+        "leading_quiet_seconds": 0.08,
+        "trailing_quiet_seconds": 0.23
+      },
+      "normalized_decoded": {
+        "duration_seconds": 5.59,
+        "integrated_lufs": -22.25,
+        "true_peak_dbtp": -2.82,
+        "loudness_range_lu": 4.7,
+        "leading_quiet_seconds": 0.1,
+        "trailing_quiet_seconds": 0.24
+      },
+      "gain_db": -1.15
+    },
+    {
+      "phase": "cast_verdict",
+      "file": "10_cast.mp3",
+      "duration_seconds": 5.277,
+      "encoding_bitrate": 192000,
+      "bytes": 126685,
+      "sha256": "661fd43c0b3e899283d5f033530b94b01669785d8f6d45169547de1838f530c0",
+      "transcript_verified": false,
+      "loudness_measurement": "FFmpeg EBU R128 (integrated LUFS + dBTP)",
+      "original_sha256": "e1acdbd310a57c63d931c87401d944f7131d39a7fe90382152da4f4fddba0d9f",
+      "original_decoded": {
+        "duration_seconds": 5.251,
+        "integrated_lufs": -21.26,
+        "true_peak_dbtp": -2.0,
+        "loudness_range_lu": 5.1,
+        "leading_quiet_seconds": 0.11,
+        "trailing_quiet_seconds": 0.31
+      },
+      "normalized_decoded": {
+        "duration_seconds": 5.277,
+        "integrated_lufs": -22.37,
+        "true_peak_dbtp": -3.02,
+        "loudness_range_lu": 5.1,
+        "leading_quiet_seconds": 0.14,
+        "trailing_quiet_seconds": 0.31
+      },
+      "gain_db": -0.74
+    },
+    {
+      "phase": "runoff",
+      "file": "11_runoff.mp3",
+      "duration_seconds": 5.669,
+      "encoding_bitrate": 192000,
+      "bytes": 136089,
+      "sha256": "d34fed2de4758069786ecd90c8578efd6d74708759c0e05389db412876283360",
+      "transcript_verified": false,
+      "loudness_measurement": "FFmpeg EBU R128 (integrated LUFS + dBTP)",
+      "original_sha256": "2040747b09138d65502d6daf786d5177f44c6ff507c83a322f8b9bd92f695921",
+      "original_decoded": {
+        "duration_seconds": 5.642,
+        "integrated_lufs": -23.57,
+        "true_peak_dbtp": -3.96,
+        "loudness_range_lu": 1.6,
+        "leading_quiet_seconds": 0.08,
+        "trailing_quiet_seconds": 0.25
+      },
+      "normalized_decoded": {
+        "duration_seconds": 5.669,
+        "integrated_lufs": -22.39,
+        "true_peak_dbtp": -2.77,
+        "loudness_range_lu": 1.5,
+        "leading_quiet_seconds": 0.11,
+        "trailing_quiet_seconds": 0.25
+      },
+      "gain_db": 1.46
+    },
+    {
+      "phase": "trial_banishment",
+      "file": "12_banishment.mp3",
+      "duration_seconds": 5.433,
+      "encoding_bitrate": 192000,
+      "bytes": 130447,
+      "sha256": "939ff8cb51dc33997359fe21f222dc599c198386f5827c5516876133c0832cc1",
+      "transcript_verified": false,
+      "loudness_measurement": "FFmpeg EBU R128 (integrated LUFS + dBTP)",
+      "original_sha256": "c127bf3717de27f87a20b88152c4fcb6e6d2520eb71625949339bd1d50b91111",
+      "original_decoded": {
+        "duration_seconds": 5.407,
+        "integrated_lufs": -20.4,
+        "true_peak_dbtp": -2.31,
+        "loudness_range_lu": 0.7,
+        "leading_quiet_seconds": 0.08,
+        "trailing_quiet_seconds": 0.18
+      },
+      "normalized_decoded": {
+        "duration_seconds": 5.433,
+        "integrated_lufs": -22.27,
+        "true_peak_dbtp": -4.19,
+        "loudness_range_lu": 0.6,
+        "leading_quiet_seconds": 0.11,
+        "trailing_quiet_seconds": 0.18
+      },
+      "gain_db": -1.6
+    },
+    {
+      "phase": "trial_no_banishment",
+      "file": "13_nobanish.mp3",
+      "duration_seconds": 4.702,
+      "encoding_bitrate": 192000,
+      "bytes": 112893,
+      "sha256": "e5b49064630c564753bbdc58304433aa41537ba1e12b87d0d892d5ef4a7dd929",
+      "transcript_verified": false,
+      "loudness_measurement": "FFmpeg EBU R128 (integrated LUFS + dBTP)",
+      "original_sha256": "4776d78efd0849d8ae3aa45a5fe7b94d787d07a4a2b37298e5ce7b035b00e0c4",
+      "original_decoded": {
+        "duration_seconds": 4.676,
+        "integrated_lufs": -20.4,
+        "true_peak_dbtp": -2.44,
+        "loudness_range_lu": 2.3,
+        "leading_quiet_seconds": 0.07,
+        "trailing_quiet_seconds": 0.18
+      },
+      "normalized_decoded": {
+        "duration_seconds": 4.702,
+        "integrated_lufs": -22.25,
+        "true_peak_dbtp": -4.3,
+        "loudness_range_lu": 2.5,
+        "leading_quiet_seconds": 0.09,
+        "trailing_quiet_seconds": 0.18
+      },
+      "gain_db": -1.6
+    },
+    {
+      "phase": "village_victory",
+      "file": "14_village.mp3",
+      "duration_seconds": 6.295,
+      "encoding_bitrate": 192000,
+      "bytes": 151136,
+      "sha256": "8144623189dc05e576c547aabec1c07fbe72ffa8c8e4148f94aa5ae7fe6ad518",
+      "transcript_verified": false,
+      "loudness_measurement": "FFmpeg EBU R128 (integrated LUFS + dBTP)",
+      "original_sha256": "710dfe87820de969e47a869770a044182bc2e46b9fd9f437490a55f61116bd81",
+      "original_decoded": {
+        "duration_seconds": 6.269,
+        "integrated_lufs": -15.88,
+        "true_peak_dbtp": -0.89,
+        "loudness_range_lu": 0.9,
+        "leading_quiet_seconds": 0.07,
+        "trailing_quiet_seconds": 0.21
+      },
+      "normalized_decoded": {
+        "duration_seconds": 6.295,
+        "integrated_lufs": -22.32,
+        "true_peak_dbtp": -7.28,
+        "loudness_range_lu": 0.9,
+        "leading_quiet_seconds": 0.11,
+        "trailing_quiet_seconds": 0.23
+      },
+      "gain_db": -6.12
+    },
+    {
+      "phase": "wolf_victory",
+      "file": "15_wolfvic.mp3",
+      "duration_seconds": 6.217,
+      "encoding_bitrate": 192000,
+      "bytes": 149255,
+      "sha256": "cf754a5164e82650af43d82e0a22f9d1a48b185ef74eda0d197adee704a93162",
+      "transcript_verified": false,
+      "loudness_measurement": "FFmpeg EBU R128 (integrated LUFS + dBTP)",
+      "original_sha256": "cf6f79f75c71e9f41f7b21458515ea622ee2679569e2883e14729756950a8f9b",
+      "original_decoded": {
+        "duration_seconds": 6.191,
+        "integrated_lufs": -28.85,
+        "true_peak_dbtp": -10.67,
+        "loudness_range_lu": 3.6,
+        "leading_quiet_seconds": 0.35,
+        "trailing_quiet_seconds": 0.21
+      },
+      "normalized_decoded": {
+        "duration_seconds": 6.217,
+        "integrated_lufs": -22.32,
+        "true_peak_dbtp": -4.08,
+        "loudness_range_lu": 3.6,
+        "leading_quiet_seconds": 0.26,
+        "trailing_quiet_seconds": 0.2
+      },
+      "gain_db": 6.85
+    },
+    {
+      "phase": "final_role_reveal",
+      "file": "16_finalrole.mp3",
+      "duration_seconds": 4.075,
+      "encoding_bitrate": 192000,
+      "bytes": 97846,
+      "sha256": "e9701be1378b0dec0b1f48df59cbb85dbc5d31d646fc1d6299d05949627bcff2",
+      "transcript_verified": false,
+      "loudness_measurement": "FFmpeg EBU R128 (integrated LUFS + dBTP)",
+      "original_sha256": "06a41e748dddf67f82a773dbdfb15f0a1ad0b66723d9608fde57a8560a7e385a",
+      "original_decoded": {
+        "duration_seconds": 4.049,
+        "integrated_lufs": -22.85,
+        "true_peak_dbtp": -6.63,
+        "loudness_range_lu": 1.8,
+        "leading_quiet_seconds": 0.13,
+        "trailing_quiet_seconds": 0.27
+      },
+      "normalized_decoded": {
+        "duration_seconds": 4.075,
+        "integrated_lufs": -22.26,
+        "true_peak_dbtp": -6.03,
+        "loudness_range_lu": 1.7,
+        "leading_quiet_seconds": 0.16,
+        "trailing_quiet_seconds": 0.28
+      },
+      "gain_db": 0.85
+    }
+  ]
+}
