@@ -73,14 +73,21 @@ with sync_playwright() as p:
     host.screenshot(path=str(OUT/"06-eliminated-roster-tv.png"),full_page=True);dead.screenshot(path=str(OUT/"07-eliminated-phone.png"),full_page=True)
     host.set_viewport_size({"width":360,"height":800});assert host.evaluate("document.documentElement.scrollWidth<=innerWidth");host.screenshot(path=str(OUT/"08-roster-mobile-tv.png"),full_page=True);host.set_viewport_size({"width":1440,"height":900})
     # Day 1 skip without a banishment; enter next night.
-    skip(5);phase(1);skip();phase(2)
+    skip(6);phase(1);skip();phase(2)
     assert witch.locator(".witch-controls").inner_text().count("Spent")==2
     assert witch.get_by_role("button",name="Rescue target").is_disabled()
     assert "Spent" not in host.locator(".stage").inner_text()
     host.screenshot(path=str(OUT/"09-witch-spent-tv.png"));witch.screenshot(path=str(OUT/"10-witch-spent-phone.png"),full_page=True)
     # Morning, discussion, vote; one public vote for witch, host closes.
     skip(3);wolves[0].get_by_role("heading",name="Who should be banished?").wait_for();choose(wolves[0],witchname,"vote");skip()
+    host.locator(".verdict-film-stage").wait_for()
+    witch.get_by_role("region",name="Verdict pending").wait_for()
+    assert host.locator(".eliminated-avatar,.ballot-board,.host-roster").count()==0
+    assert witch.locator(".eliminated-avatar").count()==0
+    skip()
+    host.locator(".verdict-result-stage").wait_for()
     witch.get_by_text("Your story has ended").wait_for();assert host.locator(".eliminated-avatar").count()==2
+    assert witch.locator(".spectator-panel .eliminated-avatar").count()==1
     skip(2);phase(1);skip();phase(2)
     assert witch.locator(".witch-controls").count()==0
     assert witch.locator(".spectator-panel .eliminated-avatar").count()==1

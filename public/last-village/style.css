@@ -198,3 +198,25 @@ body[data-theme="dark"] .avatar.eliminated-avatar>span{opacity:.72;filter:satura
 body[data-theme="dark"] .avatar.eliminated-avatar::after{content:"";position:absolute;inset:-7px -6px -10px;z-index:2;pointer-events:none;background:url("ui/eliminated-ring.svg") center/100% 100% no-repeat}
 body[data-theme="dark"] .spectator-panel .eliminated-avatar{width:64px;height:64px;margin:0 auto 14px}
 @media(max-width:540px){.phone-night-label{font-size:.69rem}.phone-night-detail{font-size:.7rem}.phone-night-title{font-size:.9rem}.chapter-phase{overflow-wrap:anywhere}body[data-theme="dark"] .avatar.eliminated-avatar::after{inset:-5px -5px -8px}}
+
+/* Daytime verdict: a clean, uninterrupted film followed by a frozen final frame
+   and readable public ballot ledger. No names or outcomes over the film. */
+body[data-theme] .host-play>.verdict-film-stage,.verdict-film-stage{
+  min-height:0;height:auto;width:min(100%,max(320px,calc(177.78vh - 540px)));max-width:1280px;margin:0 auto;aspect-ratio:16/9;
+  padding:0;overflow:hidden;background:#101718;
+}
+.verdict-film-stage::after,.verdict-result-stage::after{display:none!important}
+.verdict-film-stage video{object-fit:contain;z-index:0}
+body[data-theme] .verdict-layout .verdict-result-stage,.verdict-result-stage{
+  min-height:0;height:auto;aspect-ratio:16/9;padding:0;align-self:start;overflow:hidden;background:#101718;
+}
+.verdict-result-still{width:100%;height:100%;object-fit:contain;position:absolute;inset:0}
+.verdict-result-label{position:absolute;bottom:0;left:0;right:0;z-index:1;text-align:center;padding:12px 15px 15px;background:linear-gradient(transparent,#111916ed 27%);color:#fff0c0}
+.verdict-result-kicker{font-size:clamp(.62rem,1.1vw,.85rem);letter-spacing:.16em;font-weight:bold;text-shadow:0 1px 3px #000}
+body[data-theme] .verdict-result-label h2,.verdict-result-label h2{font-size:clamp(1.15rem,3vw,2.4rem);padding:0!important;background:none!important;box-shadow:none!important;border:0!important;color:#fff0c0;line-height:1.16;margin:3px auto;max-width:95%;overflow-wrap:anywhere;text-shadow:0 2px 4px #000}
+body[data-theme] .verdict-result-label p,.verdict-result-label p{font-size:.95rem;margin:3px 0 0;color:#efc879;padding:0!important;background:none!important;border:0!important;max-width:100%;text-shadow:0 1px 3px #000}
+.phone-verdict .verdict-layout{grid-template-columns:minmax(0,1fr)}
+.phone-verdict .verdict-result-stage{min-width:0;width:100%}
+.phone-verdict .ballot-board{margin:0}
+@media(max-width:900px){body[data-theme] .host-play>.verdict-film-stage,.verdict-film-stage{width:100%;min-height:0;height:auto}
+body[data-theme] .verdict-layout .verdict-result-stage{width:100%;height:auto;min-height:0}}

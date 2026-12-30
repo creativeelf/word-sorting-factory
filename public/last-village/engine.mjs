@@ -17,6 +17,10 @@ export const SCENES = {
   dawn_safe:{title:"A Quiet Dawn",line:"By fortune or vigilance, every villager has survived the night.",duration:7,video:"dawn_safe"},
   trial:{title:"The Village Has Spoken",line:"The verdict has been delivered.",duration:10,video:"trial"},
   trial_none:{title:"An Unsettled Verdict",line:"The village could not agree. No one is banished today.",duration:6,video:"trial_none"},
+  trial_film:{title:"The village awaits",line:"The story unfolds.",duration:10,video:"trial_film"},
+  trial_none_film:{title:"The village awaits",line:"The story unfolds.",duration:6,video:"trial_none"},
+  trial_result:{title:"The Village Has Spoken",line:"The verdict has been delivered.",duration:12,video:"trial_film",still:"trial_result.png"},
+  trial_none_result:{title:"An Unsettled Verdict",line:"No one is banished today.",duration:12,video:"trial_none",still:"trial_none_result.png"},
   village_win:{title:"The Curse is Broken",line:"The last werewolf has fallen. The village endures.",duration:10,video:"village_win"},
   wolves_win:{title:"The Wolves Prevail",line:"The last light fades. The forest claims the village.",duration:10,video:"wolves_win"}
 };
@@ -26,8 +30,8 @@ export const token=()=>crypto.randomUUID().replaceAll("-","")+crypto.randomUUID(
 export function roomCode(){const a=crypto.getRandomValues(new Uint8Array(6));return Array.from(a,x=>alphabet[x%alphabet.length]).join("")}
 export function publicSettings(x={}){const n=(v,d,min,max)=>Math.max(min,Math.min(max,Number.isFinite(+v)?Math.trunc(+v):d));return {night:n(x.night,60,15,180),discussion:n(x.discussion,150,30,600),vote:n(x.vote,35,15,120),runoff:30,role:18,cinematic:true}}
 const fail=(message)=>{throw new Error(message)};
-export function newRoom(code,hostToken,settings={},now=Date.now(),rulesVersion=2,cinematicVersion=2){
-  return {code,hostToken,rulesVersion,cinematicVersion,created:now,updated:now,phase:"lobby",phaseId:1,round:0,deadline:null,paused:null,settings:publicSettings(settings),players:[],actions:{},votes:{},runoff:[],scene:null,sceneData:null,history:[],winner:null};
+export function newRoom(code,hostToken,settings={},now=Date.now(),rulesVersion=2,cinematicVersion=2,verdictVersion=1){
+  return {code,hostToken,rulesVersion,cinematicVersion,verdictVersion,created:now,updated:now,phase:"lobby",phaseId:1,round:0,deadline:null,paused:null,settings:publicSettings(settings),players:[],actions:{},votes:{},runoff:[],scene:null,sceneData:null,history:[],winner:null};
 }
 const alive=s=>s.players.filter(p=>p.alive);
 const getPlayer=(s,id)=>s.players.find(p=>p.id===id);
@@ -41,6 +45,7 @@ export function join(s,name,t=token(),now=Date.now()){
   const p={id:crypto.randomUUID(),token:t,name,alive:true,ready:false,role:null,visions:[]};s.players.push(p);s.updated=now;return p;
 }
 function phase(s,p,seconds,now){s.phase=p;s.phaseId++;s.deadline=seconds?now+seconds*1000:null;s.paused=null;s.updated=now}
+const verdictFilm=s=>s.phase==="cinematic"&&["trial_film","trial_none_film"].includes(s.scene);
 function cinematic(s,key,next,now,data=null){s.scene=key;s.sceneData=data;s.next=next;phase(s,"cinematic",SCENES[key].duration,now)}
 function roleDeck(n,v){const wolves=n>=7?2:1,extras=v>=2?[...(n>=8?["witch"]:[]),...(n>=9?["minion"]:[])]:[];return [...Array(wolves).fill("wolf"),"seer","doctor",...extras,...Array(n-wolves-2-extras.length).fill("villager")]}
 function hasWitchWindow(s){return s.rulesVersion>=2&&s.players.length>=8}
@@ -60,6 +65,12 @@ function enter(s,p,now){s.scene=null;s.sceneData=null;s.next=null;if(p==="roles"
  else if(p==="discussion"){if(!conclude(s,now))phase(s,p,s.settings.discussion,now)}
  else if(p==="vote"){s.pendingDayBallot=null;s.votes={};phase(s,p,s.settings.vote,now)}
  else if(p==="runoff"){s.votes={};phase(s,p,s.settings.runoff,now)}
+ else if(p==="verdictresult"){
+   const evt=s.pendingVerdict;s.pendingVerdict=null;s.verdictFilmClock=null;
+   if(!evt)fail("Missing verdict");
+   s.history.push(evt);
+   cinematic(s,evt.person?"trial_result":"trial_none_result","nextnight",now,evt)
+ }
  else if(p==="nextnight"){if(!conclude(s,now)){s.round++;nightfall(s,now)}}
  else if(p==="finished")phase(s,"finished",null,now);
  else fail("Invalid transition");
@@ -104,8 +115,15 @@ function resolveVote(s,now){
   s.pendingDayBallot=null;
   const killed=top.length===1?getPlayer(s,top[0]):null;
   if(killed)killed.alive=false;
-  const evt={round:s.round,type:"vote",person:killed?{id:killed.id,name:killed.name}:null,scores,ballots};s.history.push(evt);
-  cinematic(s,killed?"trial":"trial_none","nextnight",now,evt)
+  const evt={round:s.round,type:"vote",person:killed?{id:killed.id,name:killed.name}:null,scores,ballots};
+  if(s.verdictVersion>=2){
+    // Settlement is authoritative now; publish neither the event nor the new
+    // eliminated status until the film advances to its separate result hold.
+    s.pendingVerdict=evt;s.verdictFilmClock={startedAt:now,elapsedMs:0};
+    cinematic(s,killed?"trial_film":"trial_none_film","verdictresult",now)
+  }else{
+    s.history.push(evt);cinematic(s,killed?"trial":"trial_none","nextnight",now,evt)
+  }
 }
 function forward(s,now){
   switch(s.phase){case "cinematic":enter(s,s.next,now);break;
@@ -123,12 +141,12 @@ export function command(s,t,op,data={},now=Date.now()){
   if(isHost){
     if(op==="start"&&s.phase==="lobby")start(s,now);
     else if(op==="skip"&&s.phase!=="lobby"&&s.phase!=="finished")forward(s,now);
-    else if(op==="pause"&&s.deadline&&s.paused===null){s.paused=Math.max(0,s.deadline-now);s.deadline=null}
-    else if(op==="resume"&&s.paused!==null){s.deadline=now+s.paused;s.paused=null}
+    else if(op==="pause"&&s.deadline&&s.paused===null){s.paused=Math.max(0,s.deadline-now);s.deadline=null;if(verdictFilm(s)&&s.verdictFilmClock){const c=s.verdictFilmClock;c.elapsedMs+=Math.max(0,now-c.startedAt);c.startedAt=null}}
+    else if(op==="resume"&&s.paused!==null){s.deadline=now+s.paused;s.paused=null;if(verdictFilm(s)&&s.verdictFilmClock)s.verdictFilmClock.startedAt=now}
     else if(op==="extend"&&s.deadline){s.deadline+=30_000}
     else if(op==="remove"&&s.phase==="lobby"){s.players=s.players.filter(x=>x.id!==data.id)}
     else if(op==="settings"&&s.phase==="lobby"){s.settings=publicSettings(data)}
-    else if(op==="reset"&&s.phase==="finished"){s.players.forEach(p=>{p.role=null;p.alive=true;p.ready=false;p.visions=[];p.potions=null});s.round=0;s.history=[];s.winner=null;s.scene=null;s.sceneData=null;clearNight(s);s.votes={};s.pendingDayBallot=null;s.runoff=[];phase(s,"lobby",null,now)}
+    else if(op==="reset"&&s.phase==="finished"){s.players.forEach(p=>{p.role=null;p.alive=true;p.ready=false;p.visions=[];p.potions=null});s.round=0;s.history=[];s.winner=null;s.scene=null;s.sceneData=null;clearNight(s);s.votes={};s.pendingDayBallot=null;s.pendingVerdict=null;s.verdictFilmClock=null;s.runoff=[];phase(s,"lobby",null,now)}
     else fail("This host action isn't available.");
   }else{
     if(op==="ready"&&s.phase==="lobby"){p.ready=Boolean(data.ready)}
@@ -174,9 +192,11 @@ function privatePackVotes(s,p){
 }
 export function view(s,t){
   const host=t===s.hostToken,p=findToken(s,t);if(!host&&!p)fail("Unknown seat.");
-  const players=s.players.map(x=>({id:x.id,name:x.name,alive:x.alive,ready:x.ready,...(s.phase==="finished"?{role:x.role}:{})}));
-  const own=p?{id:p.id,name:p.name,role:p.role,alive:p.alive,ready:p.ready,visions:p.visions,action:s.actions[p.id]??null,vote:s.votes[p.id]??null,pack:wolfFaction(p.role)?s.players.filter(x=>x.role==="wolf").map(x=>x.id):[],...(p.role==="wolf"&&p.alive&&s.phase==="night"?{packVotes:privatePackVotes(s,p)}:{}),...(p.role==="witch"?{potions:p.potions??{rescue:false,poison:false},...(s.phase==="night_witch"&&p.alive?{huntVictim:s.hunt?.victim??null,witchAction:s.witchAction??{rescue:false,poison:null}}:{})}:{})}:null;
-  return {code:s.code,rulesVersion:s.rulesVersion??1,host,own,phase:s.phase,phaseId:s.phaseId,round:s.round,deadline:s.deadline,paused:s.paused,settings:s.settings,players,scene:s.scene,sceneData:publicEvent(s.sceneData),history:s.history.map(publicEvent),winner:s.winner,runoff:s.runoff,voted:Object.keys(s.votes).length};
+  const hidden=verdictFilm(s)?s.pendingVerdict?.person?.id:null;
+  const publicAlive=x=>x.alive||x.id===hidden;
+  const players=s.players.map(x=>({id:x.id,name:x.name,alive:publicAlive(x),ready:x.ready,...(s.phase==="finished"?{role:x.role}:{})}));
+  const own=p?{id:p.id,name:p.name,role:p.role,alive:publicAlive(p),ready:p.ready,visions:p.visions,action:s.actions[p.id]??null,vote:s.votes[p.id]??null,pack:wolfFaction(p.role)?s.players.filter(x=>x.role==="wolf").map(x=>x.id):[],...(p.role==="wolf"&&p.alive&&s.phase==="night"?{packVotes:privatePackVotes(s,p)}:{}),...(p.role==="witch"?{potions:p.potions??{rescue:false,poison:false},...(s.phase==="night_witch"&&p.alive?{huntVictim:s.hunt?.victim??null,witchAction:s.witchAction??{rescue:false,poison:null}}:{})}:{})}:null;
+  return {code:s.code,rulesVersion:s.rulesVersion??1,verdictVersion:s.verdictVersion??1,host,own,phase:s.phase,phaseId:s.phaseId,round:s.round,deadline:s.deadline,paused:s.paused,settings:s.settings,players,scene:s.scene,sceneData:publicEvent(s.sceneData),history:s.history.map(publicEvent),winner:s.winner,runoff:s.runoff,voted:Object.keys(s.votes).length,...(verdictFilm(s)&&s.verdictFilmClock?{verdictFilmClock:{...s.verdictFilmClock}}:{})};
 }
 export function botAct(s,p,now=Date.now()){
   if(!p.alive)return;
