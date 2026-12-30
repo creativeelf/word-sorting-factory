@@ -46,7 +46,12 @@ with sync_playwright() as p:
                     assert "potion cabinet" not in pg.locator("body").inner_text().lower()
     def choose(pg,name,act):
         pg.locator(f'.choice[data-action={act}]').filter(has=pg.get_by_text(name,exact=True)).click()
-    skip(3);phase(1)
+    skip();host.locator('video[data-cinematic="role-reveal-ambient"]').wait_for()
+    assert host.locator("video[data-cinematic=role-reveal-ambient]").evaluate("v=>v.loop&&v.muted")
+    assert host.get_by_text("Your fate is sealed",exact=True).is_visible()
+    assert all(pg.locator('video[data-cinematic="role-reveal-ambient"]').count()==0 for pg in clients)
+    host.wait_for_function("document.querySelector('video[data-cinematic=role-reveal-ambient]')?.readyState>=2")
+    skip(2);phase(1)
     assert host.locator(".eliminated-avatar").count()==0
     assert all(pg.locator(".eliminated-avatar").count()==0 for pg in clients)
     host.screenshot(path=str(OUT/"01-night-phase1-tv.png"));wolves[0].screenshot(path=str(OUT/"02-night-phase1-phone.png"),full_page=True)
@@ -62,7 +67,23 @@ with sync_playwright() as p:
     host.screenshot(path=str(OUT/"03-night-phase2-tv.png"));witch.screenshot(path=str(OUT/"04-night-phase2-witch.png"),full_page=True)
     clients[roles.index("Healer")].screenshot(path=str(OUT/"05-night-phase2-waiting.png"),full_page=True)
     witch.get_by_role("button",name="Rescue target",exact=True).click();witch.get_by_role("button",name=deadname,exact=True).click()
-    skip();dead.get_by_text("Your story has ended").wait_for()
+    skip();host.locator(".witch-stage").wait_for()
+    assert host.locator(".eliminated-avatar,.witch-tag").count()==0
+    assert dead.locator(".eliminated-avatar").count()==0
+    host.locator('[data-action=pause]').click();host.get_by_role("button",name="Resume").wait_for();host.reload()
+    host.locator(".witch-stage").wait_for();assert host.locator(".witch-tag").count()==0
+    host.get_by_role("button",name="Resume").click()
+    host.locator(".witch-tag").wait_for(state="visible",timeout=17000)
+    assert host.locator(".witch-tag").text_content()==deadname
+    # Keep the revealed scene available during subsequent screenshot assertions;
+    # extension cannot rewind the active elapsed clock or conceal the name.
+    host.locator('[data-action=extend]').click()
+    host.wait_for_function("document.querySelector('.host-phase .clock')?.textContent.includes('0:3')")
+    assert host.locator(".witch-tag").is_visible()
+    assert host.locator('audio[data-narration=host]').count()<=1
+    assert host.evaluate("!document.querySelector('audio[data-narration=host]')?.getAttribute('src')")
+    dead.get_by_text("Your story has ended").wait_for()
+    host.screenshot(path=str(OUT/"witch-nameplate-tv.png"))
     assert host.locator(".person.dead").count()==1
     assert host.locator(".person.dead .eliminated-avatar").count()==1
     assert dead.locator(".spectator-panel .eliminated-avatar").count()==1

@@ -4,7 +4,7 @@ import os
 base=os.environ.get("LV_TEST_URL","http://127.0.0.1:8174/")
 out=Path(os.environ.get("LV_SHOTS","/tmp"))
 with sync_playwright() as p:
- b=p.chromium.launch(executable_path="/tmp/chromium",headless=True,args=["--no-sandbox","--disable-gpu","--disable-dev-shm-usage"])
+ b=p.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH","/tmp/chromium"),headless=True,args=["--no-sandbox","--disable-gpu","--disable-dev-shm-usage"])
  errors=[]
  def setup():
   h=b.new_context(viewport={"width":1440,"height":900}).new_page();h.on("pageerror",lambda x:errors.append(str(x)))

@@ -220,3 +220,8 @@ body[data-theme] .verdict-result-label p,.verdict-result-label p{font-size:.95re
 .phone-verdict .ballot-board{margin:0}
 @media(max-width:900px){body[data-theme] .host-play>.verdict-film-stage,.verdict-film-stage{width:100%;min-height:0;height:auto}
 body[data-theme] .verdict-layout .verdict-result-stage{width:100%;height:auto;min-height:0}}
+
+/* V16 witch cinematic: frame-accurate text placement on 1280x720 brass plate. */
+.witch-tag{left:70.625%;top:69.31%;width:38.594%;font-size:clamp(7px,var(--name-size),48px);line-height:1.1}
+body[data-theme] .host-play>.witch-stage,.witch-stage{width:min(100%,max(320px,calc(177.78vh - 540px)))}
+@media(max-width:540px){body[data-theme] .host-play>.witch-stage,.witch-stage{width:100%}}

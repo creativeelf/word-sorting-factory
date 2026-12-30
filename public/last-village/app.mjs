@@ -1,4 +1,4 @@
-import {newRoom,join,command,view,botAct,tick,ROLES,SCENES,token,wolfFaction} from "./engine.mjs?v=12";
+import {newRoom,join,command,view,botAct,tick,ROLES,SCENES,token,wolfFaction} from "./engine.mjs?v=16";
 import {createNarrator} from "./narration.mjs?v=1";
 const app=document.querySelector("#app"),toastEl=document.querySelector("#toast");
 const cfg=window.WEREWOLF_CONFIG||{}, endpoint=["localhost","127.0.0.1"].includes(location.hostname)?"/api":cfg.endpoint||"/api", online=!!cfg.endpoint||["localhost","127.0.0.1"].includes(location.hostname)||!location.hostname.endsWith("github.io");
@@ -47,12 +47,16 @@ function roster(v){return `<div class="roster">${v.players.map(p=>`<div class="p
 function roleCard(p,large=false){if(!p.role)return "";const r=ROLES[p.role];return `<section class="role ${p.role}${large?" role-reveal":""}"><div class="kicker">${esc(r.team)} allegiance</div><img class="role-art" src="${path("roles/"+p.role+".webp")}" alt="${esc(r.name)} portrait" width="640" height="640"><h2>${r.name}</h2><p>${r.desc}</p></section>`}
 function summary(e){if(!e)return "";const people=e.people?.length?e.people:e.person?[e.person]:[];if(people.length)return people.map(p=>esc(p.name)).join(" · ")+(e.type==="night"?" — eliminated":" — banished");return e.type==="night"?"All villagers survived":e.type==="tie"?"The vote is tied":"No one was banished"}
 function eventLog(v){return v.history?.length?`<div class="panel history"><div class="kicker">Village chronicle</div>${v.history.slice(-8).reverse().map(e=>`<div class="event">Day ${e.round} · ${e.type==="night"?"Dawn":e.type==="tie"?"Runoff":"Trial"} · ${summary(e)}</div>`).join("")}</div>`:""}
-const integratedScenes=new Set(["intro","nightfall","dawn_safe","dawn_horror","dawn_attack_wolf","trial","trial_none","village_win","wolves_win"]);
+const integratedScenes=new Set(["intro","nightfall","dawn_safe","dawn_horror","dawn_witch","dawn_attack_wolf","trial","trial_none","village_win","wolves_win"]);
 const loopScenes=new Set(["intro","dawn_safe"]);
 function renderHorror(data,round){
  const name=String(data?.person?.name??"").slice(0,24);
  const size=Math.min(4.2,80/Math.max(1,Array.from(name).length));
  return `<section class="stage horror-stage" data-scene="dawn_horror" data-personalized="${Boolean(name)}" style="background-image:url('${media("dawn_horror")}')"><video data-cinematic="dawn_horror" src="${path("media/dawn_horror.mp4")}" poster="${media("dawn_horror")}" muted autoplay playsinline preload="auto"></video>${name?`<div class="horror-tag" hidden style="--name-size:${size}cqw">${esc(name)}</div><div class="horror-fallback" hidden><div class="kicker">THE MORNING BELL</div><h2>${esc(name)} — eliminated</h2></div>`:""}</section>`;
+}
+function renderWitch(data){
+ const name=String(data?.person?.name??"").slice(0,24),size=Math.min(3.8,58/Math.max(1,Array.from(name).length)),poster=scenePoster("dawn_witch");
+ return `<section class="stage horror-stage witch-stage" data-scene="dawn_witch" data-personalized="${Boolean(name)}" style="background-image:url('${poster}')"><video data-cinematic="dawn_witch" src="${path("media/dawn_witch.mp4")}" poster="${poster}" muted autoplay playsinline preload="auto"></video>${name?`<div class="horror-tag witch-tag" hidden style="--name-size:${size}cqw">${esc(name)}</div><div class="horror-fallback" hidden><div class="kicker">THE MORNING BELL</div><h2>${esc(name)} — eliminated</h2></div>`:""}</section>`;
 }
 function renderVerdictFilm(key){
  const video=SCENES[key].video,poster=scenePoster(key);
@@ -62,7 +66,7 @@ function renderVerdictResult(key,data){
  const name=data?.person?.name,none=key==="trial_none_result";
  return `<section class="stage verdict-result-stage" data-scene="${key}"><img class="verdict-result-still" src="${scenePoster(key)}" alt="Final frame of the verdict film"><div class="verdict-result-label"><div class="verdict-result-kicker">${none?"THE VERDICT":"THE VILLAGE HAS SPOKEN"}</div><h2>${none?"No one was banished":name?esc(name):"Banishment verdict"}</h2>${!none&&name?'<p>Banished</p>':""}</div></section>`
 }
-function renderScene(key,data,round){if(["trial_film","trial_none_film"].includes(key))return renderVerdictFilm(key);if(["trial_result","trial_none_result"].includes(key))return renderVerdictResult(key,data);if(key==="dawn_horror")return renderHorror(data,round);const s=SCENES[key];const poster=key==="nightfall"?path("media/nightfall-transition.jpg"):media(key);return `<section class="stage" data-scene="${key}" style="background-image:url('${poster}');background-size:cover;background-position:center"><video data-cinematic="${key}" src="${path("media/"+(key==="intro"?"intro-painterly-loop.mp4":key==="nightfall"?"nightfall-transition.mp4":s.video+".mp4"))}" poster="${poster}" muted autoplay playsinline preload="auto"${loopScenes.has(key)?" loop":""}></video><div class="kicker">${round?"CHAPTER "+round:"PROLOGUE"} · THE LAST VILLAGE</div><h2>${s.title}</h2><p>${s.line}</p>${data?.person?`<h3>${summary(data)}</h3>`:""}${integratedScenes.has(key)?"":`<div class="pill">Cinematic placeholder</div>`}</section>`}
+function renderScene(key,data,round){if(["trial_film","trial_none_film"].includes(key))return renderVerdictFilm(key);if(["trial_result","trial_none_result"].includes(key))return renderVerdictResult(key,data);if(key==="dawn_horror")return renderHorror(data,round);if(key==="dawn_witch")return renderWitch(data);const s=SCENES[key];const poster=key==="nightfall"?path("media/nightfall-transition.jpg"):media(key);return `<section class="stage" data-scene="${key}" style="background-image:url('${poster}');background-size:cover;background-position:center"><video data-cinematic="${key}" src="${path("media/"+(key==="intro"?"intro-painterly-loop.mp4":key==="nightfall"?"nightfall-transition.mp4":s.video+".mp4"))}" poster="${poster}" muted autoplay playsinline preload="auto"${loopScenes.has(key)?" loop":""}></video><div class="kicker">${round?"CHAPTER "+round:"PROLOGUE"} · THE LAST VILLAGE</div><h2>${s.title}</h2><p>${s.line}</p>${data?.person?`<h3>${summary(data)}</h3>`:""}${integratedScenes.has(key)?"":`<div class="pill">Cinematic placeholder</div>`}</section>`}
 function ballotBoard(data){
  const rounds=data?.ballots||[];
  if(!rounds.length)return "";
@@ -142,7 +146,7 @@ function render(force=false){
 // Playback is only presentation. Server/solo phase clock still advances if
 // autoplay fails, the browser reconnects late, or a host skips the scene.
 function updateHorror(){
- const stage=app.querySelector('.horror-stage[data-personalized="true"]');
+ const stage=app.querySelector('.horror-stage:not(.witch-stage)[data-personalized="true"]');
  if(!stage)return;
  const video=stage.querySelector("video"),tag=stage.querySelector(".horror-tag"),fallback=stage.querySelector(".horror-fallback");
  const clock=app.querySelector(".host-phase [data-timer]");
@@ -181,8 +185,34 @@ function updateVerdictFilm(){
   video.dataset.playPending="1";video.play().catch(()=>{video.dataset.playBlocked="1"}).finally(()=>{delete video.dataset.playPending});
  }
 }
-function updateTimers(){document.querySelectorAll("[data-timer]").forEach(el=>{const paused=+el.dataset.paused,ms=paused>=0?paused:Math.max(0,+el.dataset.timer-Date.now()),n=Math.ceil(ms/1000);el.textContent=(paused>=0?"Ⅱ ":"")+Math.floor(n/60)+":"+String(n%60).padStart(2,"0")});updateHorror();updateVerdictFilm();syncNarration()}
-async function request(body){const headers={"content-type":"application/json"};if(cfg.publishableKey){headers.apikey=cfg.publishableKey;headers.authorization="Bearer "+cfg.publishableKey}const r=await fetch(endpoint,{method:"POST",headers,body:JSON.stringify({...body,rulesVersion:2,cinematicVersion:2,verdictVersion:2}),cache:"no-store"});return await r.json()}
+function updateWitch(){
+ const v=screen==="lab"?lab:current,stage=app.querySelector(".witch-stage");
+ if(!stage||v?.scene!=="dawn_witch"||!v.witchFilmClock)return;
+ const video=stage.querySelector("video"),tag=stage.querySelector(".witch-tag"),fallback=stage.querySelector(".horror-fallback"),c=v.witchFilmClock;
+ if(!video.dataset.mounted)video.dataset.mounted=String(Date.now());
+ const elapsed=(c.elapsedMs+(c.startedAt==null?0:Math.max(0,Date.now()-c.startedAt)))/1000;
+ if(video.readyState>=1&&Number.isFinite(video.duration)){
+   const t=Math.min(Math.max(0,video.duration-.04),elapsed);
+   if(Math.abs(t-video.currentTime)>.75&&!video.seeking&&!video.ended)video.currentTime=t;
+ }
+ if(v.paused!==null){if(!video.paused)video.pause()}
+ else if(video.paused&&!video.ended&&!video.error&&!video.dataset.playBlocked&&!video.dataset.playPending){
+   video.dataset.playPending="1";video.play().catch(()=>{video.dataset.playBlocked="1"}).finally(()=>{delete video.dataset.playPending});
+ }
+ if(!tag&&screen==="host"&&elapsed>=10.85&&Date.now()-Number(video.dataset.revealPoll||0)>600){
+   video.dataset.revealPoll=String(Date.now());poll();
+ }
+ if(!tag||!fallback)return;
+ const visible=elapsed>=10.85&&video.readyState>=2&&video.currentTime>=7.667&&!video.error;
+ tag.hidden=!visible;
+ if(visible&&tag.clientWidth&&tag.dataset.fitWidth!==String(tag.clientWidth)){
+   tag.style.fontSize="";tag.dataset.fitWidth=String(tag.clientWidth);
+   if(tag.scrollWidth>tag.clientWidth){const px=parseFloat(getComputedStyle(tag).fontSize);tag.style.fontSize=Math.max(7,px*(tag.clientWidth-5)/tag.scrollWidth)+"px"}
+ }
+ fallback.hidden=visible||elapsed<10.85;
+}
+function updateTimers(){document.querySelectorAll("[data-timer]").forEach(el=>{const paused=+el.dataset.paused,ms=paused>=0?paused:Math.max(0,+el.dataset.timer-Date.now()),n=Math.ceil(ms/1000);el.textContent=(paused>=0?"Ⅱ ":"")+Math.floor(n/60)+":"+String(n%60).padStart(2,"0")});updateHorror();updateVerdictFilm();updateWitch();syncNarration()}
+async function request(body){const headers={"content-type":"application/json"};if(cfg.publishableKey){headers.apikey=cfg.publishableKey;headers.authorization="Bearer "+cfg.publishableKey}const r=await fetch(endpoint,{method:"POST",headers,body:JSON.stringify({...body,rulesVersion:2,cinematicVersion:2,verdictVersion:2,dawnWitchVersion:2}),cache:"no-store"});return await r.json()}
 function saveSession(s,kind){session=s;localStorage.setItem("last-village-"+kind,JSON.stringify(s));localStorage.setItem("last-village-active",kind)}
 function restore(kind){try{return JSON.parse(localStorage.getItem("last-village-"+kind)||"null")}catch{return null}}
 function stopPolling(){clearInterval(pollTimer);pollTimer=null}
@@ -190,7 +220,7 @@ function startPolling(){stopPolling();pollTimer=setInterval(poll,1600)}
 async function poll(){if(pollBusy||loading||!session||!["host","player"].includes(screen))return;pollBusy=true;const serial=actionSerial;try{const result=await request({op:"poll",...session});if(result.ok){if(serial===actionSerial&&(!current||result.view.phaseId>=current.phaseId)){current=result.view;render()}}else{notify(result.error);if(/expired|unknown seat|not found/i.test(result.error)){stopPolling();screen="home";session=null;render(true)}}}catch{notify("Connecting… check your internet connection.")}finally{pollBusy=false}}
 async function liveAction(op,data){if(!session||loading)return;loading=true;actionSerial++;
  try{const r=await request({op:"action",...session,action:op,data:{...data,phaseId:current.phaseId}});if(r.view)current=r.view;if(!r.ok)notify(r.error);render(true)}catch{notify("Connection lost. Try again.")}finally{loading=false}}
-function newLab(n=8){labNarrationRun++;lab=newRoom("DEMO23",token(),{night:60,discussion:150,vote:35},Date.now(),2,2,2);for(let i=0;i<n;i++){const p=join(lab,names[i]);p.ready=true}preview=null;screen="lab";autoBots=false;render(true)}
+function newLab(n=8){labNarrationRun++;lab=newRoom("DEMO23",token(),{night:60,discussion:150,vote:35},Date.now(),2,2,2,2);for(let i=0;i<n;i++){const p=join(lab,names[i]);p.ready=true}preview=null;screen="lab";autoBots=false;render(true)}
 function fillBots(){if(!lab)return;const phase=lab.phase,phaseId=lab.phaseId;for(const p of lab.players){if(lab.phaseId!==phaseId)break;try{botAct(lab,p)}catch{}}}
 async function dispatch(el){const action=el.dataset.action;
  if(action==="narration"){const enabled=narrator.toggle();try{localStorage.setItem("last-village-narration",enabled?"on":"off")}catch{}paintNarrationControl();return}

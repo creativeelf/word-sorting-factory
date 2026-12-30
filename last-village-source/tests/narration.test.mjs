@@ -17,7 +17,7 @@ const state=(phaseId,phase,scene=null,paused=null,deadline=20000)=>({phaseId,pha
 test("all sixteen public cue mappings; no narration during sealed verdict film",()=>{
  const checks=[["lobby",null,"1_travelers"],["cinematic","intro","02_intro"],["roles",null,"03_fate"],["cinematic","nightfall","04_nightfall"],["night",null,"05_nightaction"],["night_witch",null,"06_nightCont"],["cinematic","dawn_horror","07_terriblenews"],["cinematic","dawn_safe","08_survive"],["discussion",null,"09_council"],["vote",null,"10_cast"],["runoff",null,"11_runoff"],["cinematic","trial_result","12_banishment"],["cinematic","trial_none_result","13_nobanish"],["cinematic","village_win","14_village"],["cinematic","wolves_win","15_wolfvic"],["finished",null,"16_finalrole"]];
  for(const [phase,scene,f] of checks)assert.equal(narrationCue({phase,scene}).file,f+".mp3");
- assert.equal(narrationCue({phase:"cinematic",scene:"trial_film"}),null);assert.equal(narrationCue({phase:"cinematic",scene:"trial_none_film"}),null);
+ assert.equal(narrationCue({phase:"cinematic",scene:"dawn_witch"}),null);assert.equal(narrationCue({phase:"cinematic",scene:"trial_film"}),null);assert.equal(narrationCue({phase:"cinematic",scene:"trial_none_film"}),null);
  assert.equal(narrationCue({phase:"cinematic",scene:"trial"}).file,"12_banishment.mp3");
 });
 test("no host state no audio; phase plays once; poll, pause/resume, skip and leave",async()=>{
