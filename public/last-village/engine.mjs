@@ -31,8 +31,8 @@ export const token=()=>crypto.randomUUID().replaceAll("-","")+crypto.randomUUID(
 export function roomCode(){const a=crypto.getRandomValues(new Uint8Array(6));return Array.from(a,x=>alphabet[x%alphabet.length]).join("")}
 export function publicSettings(x={}){const n=(v,d,min,max)=>Math.max(min,Math.min(max,Number.isFinite(+v)?Math.trunc(+v):d));return {night:n(x.night,60,15,180),discussion:n(x.discussion,150,30,600),vote:n(x.vote,35,15,120),runoff:30,role:18,cinematic:true}}
 const fail=(message)=>{throw new Error(message)};
-export function newRoom(code,hostToken,settings={},now=Date.now(),rulesVersion=2,cinematicVersion=2,verdictVersion=1,dawnWitchVersion=1){
-  return {code,hostToken,rulesVersion,cinematicVersion,verdictVersion,dawnWitchVersion,created:now,updated:now,phase:"lobby",phaseId:1,round:0,deadline:null,paused:null,settings:publicSettings(settings),players:[],actions:{},votes:{},runoff:[],scene:null,sceneData:null,history:[],winner:null};
+export function newRoom(code,hostToken,settings={},now=Date.now(),rulesVersion=2,cinematicVersion=2,verdictVersion=1,dawnWitchVersion=1,roleConfigVersion=0){
+  return {code,hostToken,rulesVersion,cinematicVersion,verdictVersion,dawnWitchVersion,...(roleConfigVersion===1?{roleConfigVersion:1,roleCounts:null}:{}),created:now,updated:now,phase:"lobby",phaseId:1,round:0,deadline:null,paused:null,settings:publicSettings(settings),players:[],actions:{},votes:{},runoff:[],scene:null,sceneData:null,history:[],winner:null};
 }
 const alive=s=>s.players.filter(p=>p.alive);
 const getPlayer=(s,id)=>s.players.find(p=>p.id===id);
@@ -51,15 +51,33 @@ const witchFilm=s=>s.phase==="cinematic"&&s.scene==="dawn_witch";
 function filmClock(s){return verdictFilm(s)?s.verdictFilmClock:witchFilm(s)?s.witchFilmClock:null}
 function revealWitch(s){if(!s.pendingWitchDawn)return false;const evt=s.pendingWitchDawn;s.pendingWitchDawn=null;s.sceneData=evt;s.history.push(evt);return true}
 function cinematic(s,key,next,now,data=null){s.scene=key;s.sceneData=data;s.next=next;phase(s,"cinematic",SCENES[key].duration,now)}
-function roleDeck(n,v){const wolves=n>=7?2:1,extras=v>=2?[...(n>=8?["witch"]:[]),...(n>=9?["minion"]:[])]:[];return [...Array(wolves).fill("wolf"),"seer","doctor",...extras,...Array(n-wolves-2-extras.length).fill("villager")]}
-function hasWitchWindow(s){return s.rulesVersion>=2&&s.players.length>=8}
+export const ROLE_ORDER=["wolf","minion","seer","doctor","witch","villager"];
+export function defaultRoleCounts(n,modern=false,v=2){
+ n=Math.max(5,Math.min(10,n));const wolf=n>=7?2:1,witch=v>=2&&n>=8?1:0,minion=v>=2&&n>=(modern?8:9)?1:0;
+ return {wolf,minion,seer:1,doctor:1,witch,villager:n-wolf-minion-2-witch};
+}
+export function validateRoleCounts(counts){
+ if(!counts||typeof counts!=="object"||Array.isArray(counts)||Object.keys(counts).length!==ROLE_ORDER.length||Object.keys(counts).some(k=>!ROLE_ORDER.includes(k)))fail("Choose counts for all six roles.");
+ for(const r of ROLE_ORDER){if(!Number.isInteger(counts[r])||counts[r]<0||counts[r]>10)fail("Role counts must be nonnegative whole numbers.");}
+ if(counts.wolf<1)fail("Include at least one werewolf.");
+ if(["seer","doctor","witch"].some(r=>counts[r]>1))fail("Seer, Healer and Witch are limited to one each.");
+ const total=ROLE_ORDER.reduce((sum,r)=>sum+counts[r],0);
+ if(total<5||total>10)fail("Deck must contain 5–10 roles.");
+ if((counts.wolf+counts.minion)*2>=total)fail("The wolf team must start smaller than the village.");
+ return Object.fromEntries(ROLE_ORDER.map(r=>[r,counts[r]]));
+}
+function plannedRoles(s){return s.roleConfigVersion===1&&s.roleCounts?s.roleCounts:defaultRoleCounts(s.players.length,s.roleConfigVersion===1,s.rulesVersion??1);}
+function roleDeck(s){const counts=s.roleConfigVersion===1?validateRoleCounts(plannedRoles(s)):plannedRoles(s);
+ if(ROLE_ORDER.reduce((sum,r)=>sum+counts[r],0)!==s.players.length)fail("Role deck must match the number of joined players.");
+ return ROLE_ORDER.flatMap(r=>Array(counts[r]).fill(r));}
+function hasWitchWindow(s){return s.roleConfigVersion===1?plannedRoles(s).witch>0:s.rulesVersion>=2&&s.players.length>=8}
 function witchSeconds(s){return Math.max(5,Math.floor(s.settings.night/3))}
 function clearNight(s){s.actions={};s.hunt=null;s.witchAction=null}
 export const wolfFaction=role=>role==="wolf"||role==="minion";
 
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=crypto.getRandomValues(new Uint32Array(1))[0]%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
 function start(s,now){if(s.players.length<5||s.players.length>10)fail("Need 5–10 players.");if(!s.players.every(p=>p.ready))fail("Wait until everyone is ready.");
-  const deck=shuffle(roleDeck(s.players.length,s.rulesVersion));s.players.forEach((p,i)=>{p.role=deck[i];p.alive=true;p.visions=[];p.potions=p.role==="witch"?{rescue:true,poison:true}:null});s.round=1;s.winner=null;s.history=[];clearNight(s);s.votes={};cinematic(s,"intro","roles",now)
+  const deck=shuffle(roleDeck(s));s.players.forEach((p,i)=>{p.role=deck[i];p.alive=true;p.visions=[];p.potions=p.role==="witch"?{rescue:true,poison:true}:null});s.round=1;s.winner=null;s.history=[];clearNight(s);s.votes={};cinematic(s,"intro","roles",now)
 }
 function winner(s){const living=alive(s),w=living.filter(p=>p.role==="wolf").length,faction=living.filter(p=>wolfFaction(p.role)).length;return w===0?"village":faction>=living.length-faction?"wolves":null}
 function conclude(s,now){const w=winner(s);if(!w)return false;s.winner=w;cinematic(s,w==="village"?"village_win":"wolves_win","finished",now);return true}
@@ -153,6 +171,7 @@ export function command(s,t,op,data={},now=Date.now()){
     else if(op==="extend"&&s.deadline){s.deadline+=30_000}
     else if(op==="remove"&&s.phase==="lobby"){s.players=s.players.filter(x=>x.id!==data.id)}
     else if(op==="settings"&&s.phase==="lobby"){s.settings=publicSettings(data)}
+    else if(op==="role-config"&&s.phase==="lobby"&&s.roleConfigVersion===1){s.roleCounts=data.auto===true?null:validateRoleCounts(data.counts)}
     else if(op==="reset"&&s.phase==="finished"){s.players.forEach(p=>{p.role=null;p.alive=true;p.ready=false;p.visions=[];p.potions=null});s.round=0;s.history=[];s.winner=null;s.scene=null;s.sceneData=null;clearNight(s);s.votes={};s.pendingDayBallot=null;s.pendingVerdict=null;s.verdictFilmClock=null;s.pendingWitchDawn=null;s.witchFilmClock=null;s.runoff=[];phase(s,"lobby",null,now)}
     else fail("This host action isn't available.");
   }else{
@@ -203,7 +222,7 @@ export function view(s,t){
   const publicAlive=x=>x.alive||x.id===hidden;
   const players=s.players.map(x=>({id:x.id,name:x.name,alive:publicAlive(x),ready:x.ready,...(s.phase==="finished"?{role:x.role}:{})}));
   const own=p?{id:p.id,name:p.name,role:p.role,alive:publicAlive(p),ready:p.ready,visions:p.visions,action:s.actions[p.id]??null,vote:s.votes[p.id]??null,pack:wolfFaction(p.role)?s.players.filter(x=>x.role==="wolf").map(x=>x.id):[],...(p.role==="wolf"&&p.alive&&s.phase==="night"?{packVotes:privatePackVotes(s,p)}:{}),...(p.role==="witch"?{potions:p.potions??{rescue:false,poison:false},...(s.phase==="night_witch"&&p.alive?{huntVictim:s.hunt?.victim??null,witchAction:s.witchAction??{rescue:false,poison:null}}:{})}:{})}:null;
-  return {code:s.code,rulesVersion:s.rulesVersion??1,verdictVersion:s.verdictVersion??1,host,own,phase:s.phase,phaseId:s.phaseId,round:s.round,deadline:s.deadline,paused:s.paused,settings:s.settings,players,scene:s.scene,sceneData:publicEvent(s.sceneData),history:s.history.map(publicEvent),winner:s.winner,runoff:s.runoff,voted:Object.keys(s.votes).length,...(verdictFilm(s)&&s.verdictFilmClock?{verdictFilmClock:{...s.verdictFilmClock}}:{}),...(witchFilm(s)&&s.witchFilmClock?{witchFilmClock:{...s.witchFilmClock}}:{})};
+  return {code:s.code,...(s.roleConfigVersion===1?{roleConfigVersion:1,witchWindow:hasWitchWindow(s),nightRoles:ROLE_ORDER.filter(r=>["wolf","seer","doctor"].includes(r)&&plannedRoles(s)[r]>0),...(host?{rolePlan:{custom:!!s.roleCounts,counts:{...plannedRoles(s)}}}:{})}:{}),rulesVersion:s.rulesVersion??1,verdictVersion:s.verdictVersion??1,host,own,phase:s.phase,phaseId:s.phaseId,round:s.round,deadline:s.deadline,paused:s.paused,settings:s.settings,players,scene:s.scene,sceneData:publicEvent(s.sceneData),history:s.history.map(publicEvent),winner:s.winner,runoff:s.runoff,voted:Object.keys(s.votes).length,...(verdictFilm(s)&&s.verdictFilmClock?{verdictFilmClock:{...s.verdictFilmClock}}:{}),...(witchFilm(s)&&s.witchFilmClock?{witchFilmClock:{...s.witchFilmClock}}:{})};
 }
 export function botAct(s,p,now=Date.now()){
   if(!p.alive)return;

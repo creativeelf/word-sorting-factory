@@ -225,3 +225,6 @@ body[data-theme] .verdict-layout .verdict-result-stage{width:100%;height:auto;mi
 .witch-tag{left:70.625%;top:69.31%;width:38.594%;font-size:clamp(7px,var(--name-size),48px);line-height:1.1}
 body[data-theme] .host-play>.witch-stage,.witch-stage{width:min(100%,max(320px,calc(177.78vh - 540px)))}
 @media(max-width:540px){body[data-theme] .host-play>.witch-stage,.witch-stage{width:100%}}
+
+/* V17 role configuration: host-only, no role identities. */
+.role-config {margin:16px 0}.role-config h3{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.role-count-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.role-count-card{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 6px;border:1px solid #586052;border-radius:10px;background:#1c302b;text-align:center}.role-count-card.wolf-count{background:#352326;border-color:#80504b}.role-stepper{display:flex;align-items:center;justify-content:center;gap:10px}.role-stepper strong{font-size:1.6rem;min-width:1.5em}.role-stepper button{padding:6px 10px;min-width:38px}.role-stepper button:disabled{opacity:.35;cursor:not-allowed}@media(max-width:550px){.role-count-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.role-count-card{padding:10px 3px}}
