@@ -3,7 +3,7 @@
 export const ROLES = {
   wolf:{name:"Werewolf",icon:"✦",team:"Wolves",desc:"Choose a villager to hunt each night. Your faction wins when it equals or outnumbers the village, provided at least one werewolf survives."},
   seer:{name:"Seer",icon:"◉",team:"Village",desc:"Investigate one living player each night to learn whether they are a werewolf."},
-  doctor:{name:"Healer",icon:"✚",team:"Village",desc:"Protect one living player each night, including yourself, from the wolves’ attack. Poison bypasses your protection."},
+  doctor:{name:"Protector",icon:"🛡",team:"Village",desc:"Protect one living player each night, including yourself, from the wolves’ attack. Poison bypasses your protection."},
   witch:{name:"Witch",icon:"✧",team:"Village",desc:"After the hunt, you alone learn the wolves’ target and may use one rescue potion and one poison potion per game. Both are optional."},
   minion:{name:"Minion",icon:"☽",team:"Wolves",desc:"You know the werewolves, but they do not know you. Mislead the village and help the pack win through voting. The seer sees you as not a werewolf."},
   villager:{name:"Villager",icon:"⚒",team:"Village",desc:"Discuss the day's events and vote to banish the werewolves. At night, rest."}
@@ -60,7 +60,7 @@ export function validateRoleCounts(counts){
  if(!counts||typeof counts!=="object"||Array.isArray(counts)||Object.keys(counts).length!==ROLE_ORDER.length||Object.keys(counts).some(k=>!ROLE_ORDER.includes(k)))fail("Choose counts for all six roles.");
  for(const r of ROLE_ORDER){if(!Number.isInteger(counts[r])||counts[r]<0||counts[r]>10)fail("Role counts must be nonnegative whole numbers.");}
  if(counts.wolf<1)fail("Include at least one werewolf.");
- if(["seer","doctor","witch"].some(r=>counts[r]>1))fail("Seer, Healer and Witch are limited to one each.");
+ if(["seer","doctor","witch"].some(r=>counts[r]>1))fail("Seer, Protector and Witch are limited to one each.");
  const total=ROLE_ORDER.reduce((sum,r)=>sum+counts[r],0);
  if(total<5||total>10)fail("Deck must contain 5–10 roles.");
  if((counts.wolf+counts.minion)*2>=total)fail("The wolf team must start smaller than the village.");

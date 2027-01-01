@@ -65,7 +65,7 @@ with sync_playwright() as p:
     assert witch.locator(".witch-controls button[disabled]").count()>0
     host.reload();phase(2);host.get_by_role("button",name="Resume").click()
     host.screenshot(path=str(OUT/"03-night-phase2-tv.png"));witch.screenshot(path=str(OUT/"04-night-phase2-witch.png"),full_page=True)
-    clients[roles.index("Healer")].screenshot(path=str(OUT/"05-night-phase2-waiting.png"),full_page=True)
+    clients[roles.index("Protector")].screenshot(path=str(OUT/"05-night-phase2-waiting.png"),full_page=True)
     witch.get_by_role("button",name="Rescue target",exact=True).click();witch.get_by_role("button",name=deadname,exact=True).click()
     skip();host.locator(".witch-stage").wait_for()
     assert host.locator(".eliminated-avatar,.witch-tag").count()==0
